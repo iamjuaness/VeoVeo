@@ -5,6 +5,7 @@ import {
   getMyLists,
   getPublicLists,
   toggleLikeList,
+  generateShareLink,
 } from "../../services/list";
 import { ListCard } from "./ListCard";
 import { CreateListModal } from "./CreateListModal";
@@ -59,11 +60,23 @@ export const UserLists: React.FC = () => {
     }
   };
 
-  const handleShare = (list: CustomList) => {
-    const url = `${window.location.origin}/social/list/${list._id || list.id}`;
-    navigator.clipboard.writeText(url);
+const handleShare = async (list: CustomList) => {
+  try {
+    const listId = list._id || list.id || "";
+    const baseUrl = `${window.location.origin}/social/list/${listId}`;
+    let shareUrl = baseUrl;
+
+    if (!list.isPublic) {
+      const { shareToken } = await generateShareLink(listId);
+      shareUrl = `${baseUrl}?token=${shareToken}`;
+    }
+
+    await navigator.clipboard.writeText(shareUrl);
     toast.success("Enlace copiado al portapapeles");
-  };
+  } catch (error) {
+    toast.error("Error al generar el enlace para compartir");
+  }
+};
 
   const handleListClick = (listId: string) => {
     navigate(`/social/list/${listId}`);

@@ -27,9 +27,23 @@ export const getPublicLists = async (): Promise<CustomList[]> => {
   return response.json();
 };
 
-export const getListById = async (listId: string): Promise<CustomList> => {
-  const response = await apiClient(`${API_URL}/lists/${listId}`);
+export const getListById = async (
+  listId: string,
+  shareToken?: string,
+): Promise<CustomList> => {
+  const query = shareToken ? `?token=${encodeURIComponent(shareToken)}` : "";
+  const response = await apiClient(`${API_URL}/lists/${listId}${query}`);
   if (!response.ok) throw new Error("Error fetching list");
+  return response.json();
+};
+
+export const generateShareLink = async (
+  listId: string,
+): Promise<{ shareToken: string }> => {
+  const response = await apiClient(`${API_URL}/lists/${listId}/share`, {
+    method: "POST",
+  });
+  if (!response.ok) throw new Error("Error generating share link");
   return response.json();
 };
 

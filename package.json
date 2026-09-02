@@ -29,7 +29,7 @@
   "homepage": "https://github.com/iamjuaness/VeoVeo#readme",
   "devDependencies": {
     "autoprefixer": "^10.4.22",
-    "baseline-browser-mapping": "^2.8.30",
+    "baseline-browser-mapping": "^2.11.20",
     "fix-esm-import-path": "^1.10.3",
     "postcss": "^8.5.6",
     "shadcn": "^3.6.3",

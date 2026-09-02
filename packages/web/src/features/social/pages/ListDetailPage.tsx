@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Button } from "../../../shared/components/ui/button";
 import { Card } from "../../../shared/components/ui/card";
 import { Badge } from "../../../shared/components/ui/badge";
@@ -16,12 +16,14 @@ import {
   ExternalLink,
   MoreVertical,
   Edit2,
+  Share2,
 } from "lucide-react";
 import {
   getListById,
   deleteList,
   toggleLikeList,
   updateList,
+  generateShareLink,
 } from "../services/list";
 import type { CustomList } from "@veoveo/shared";
 import { useAuth } from "../../../features/auth/hooks/useAuth";
@@ -38,6 +40,8 @@ import {
 
 export default function ListDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const shareToken = searchParams.get("token") || undefined;
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -45,17 +49,19 @@ export default function ListDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isLiking, setIsLiking] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
 
   useEffect(() => {
     if (id) {
       fetchList();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const fetchList = async () => {
     setLoading(true);
     try {
-      const data = await getListById(id!);
+      const data = await getListById(id!, shareToken);
       setList(data);
     } catch (error) {
       toast.error("Error al cargar la lista");
@@ -87,7 +93,6 @@ export default function ListDetailPage() {
     setIsLiking(true);
     try {
       const { isLiked } = await toggleLikeList(list._id || list.id || "");
-      // Manual sync of likes array based on isLiked result
       const newLikes = isLiked
         ? [...list.likes, user.id]
         : list.likes.filter((id) => id !== user.id);
@@ -117,6 +122,28 @@ export default function ListDetailPage() {
     }
   };
 
+  const handleShare = async () => {
+    if (!list) return;
+    setIsSharing(true);
+    try {
+      const listId = list._id || list.id || "";
+      const baseUrl = `${window.location.origin}/social/list/${listId}`;
+      let shareUrl = baseUrl;
+
+      if (!list.isPublic) {
+        const { shareToken: newToken } = await generateShareLink(listId);
+        shareUrl = `${baseUrl}?token=${newToken}`;
+      }
+
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Enlace copiado al portapapeles");
+    } catch (error) {
+      toast.error("Error al generar el enlace");
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -132,7 +159,6 @@ export default function ListDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      {/* Header / Hero */}
       <div className="relative overflow-hidden bg-muted/30 border-b">
         <div className="absolute inset-0 bg-linear-to-b from-primary/5 to-transparent" />
 
@@ -148,7 +174,6 @@ export default function ListDetailPage() {
           </Button>
 
           <div className="flex flex-col md:flex-row gap-8 items-start">
-            {/* List Preview Grid */}
             <div className="w-full md:w-64 aspect-square rounded-3xl overflow-hidden bg-muted border shadow-2xl shrink-0 grid grid-cols-2">
               {list.items.slice(0, 4).map((item, i) => (
                 <img
@@ -218,6 +243,20 @@ export default function ListDetailPage() {
                     <Button
                       variant="outline"
                       className="rounded-2xl gap-2 font-bold px-6"
+                      onClick={handleShare}
+                      disabled={isSharing}
+                    >
+                      {isSharing ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <Share2 className="w-5 h-5" />
+                      )}
+                      COMPARTIR
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      className="rounded-2xl gap-2 font-bold px-6"
                       onClick={() => setIsEditing(true)}
                     >
                       <Edit2 className="w-5 h-5" />
@@ -252,7 +291,6 @@ export default function ListDetailPage() {
         </div>
       </div>
 
-      {/* Items List */}
       <div className="container mx-auto px-4 py-12">
         <div className="flex items-center justify-between mb-8">
           <h2 className="text-2xl font-black tracking-tighter uppercase italic">
@@ -320,7 +358,6 @@ export default function ListDetailPage() {
                     </div>
                   </div>
 
-                  {/* Media Type Badge */}
                   <div className="absolute top-3 left-3">
                     <Badge className="bg-black/60 backdrop-blur-md border-white/20 text-white font-black text-[9px] px-2 py-0.5 rounded-lg">
                       {item.mediaType === "movie" ? (

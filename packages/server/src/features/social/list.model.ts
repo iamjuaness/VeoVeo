@@ -14,6 +14,7 @@ export interface ICustomList extends Document {
     addedAt: Date;
   }[];
   isPublic: boolean;
+  shareToken?: string;
   likes: Schema.Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
@@ -36,6 +37,7 @@ const listSchema = new Schema<ICustomList>(
       },
     ],
     isPublic: { type: Boolean, default: true },
+    shareToken: { type: String, index: true, sparse: true },
     likes: [{ type: Schema.Types.ObjectId, ref: "User", default: [] }],
   },
   { timestamps: true }

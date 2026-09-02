@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authMiddleware } from "../../core/middleware/authMiddleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../core/middleware/authMiddleware.js";
 import {
   sendFriendRequest,
   respondToFriendRequest,
@@ -23,34 +23,34 @@ import {
   updateList,
   deleteList,
   toggleLikeList,
+  generateShareLink,
 } from "./list.controller.js";
 
 const router = Router();
 
-router.use(authMiddleware);
-
-router.get("/", getSocialData);
-router.get("/search", searchUsers);
-router.post("/request", sendFriendRequest);
-router.post("/respond", respondToFriendRequest);
-router.delete("/friends/:friendId", removeFriend);
-router.put("/profile", updateProfile);
-router.get("/profile/:userId", getUserProfile);
-router.post("/chat", sendMessage);
-
-router.get("/chat/:friendId", getMessages);
-router.delete("/chat/:friendId", deleteChat);
-router.get("/keys/:friendId", getPublicKey);
-router.post("/recommend", recommendMedia);
-router.post("/mark-read", markNotificationsAsRead);
+// Rutas de social que requieren sesión
+router.get("/", authMiddleware, getSocialData);
+router.get("/search", authMiddleware, searchUsers);
+router.post("/request", authMiddleware, sendFriendRequest);
+router.post("/respond", authMiddleware, respondToFriendRequest);
+router.delete("/friends/:friendId", authMiddleware, removeFriend);
+router.put("/profile", authMiddleware, updateProfile);
+router.get("/profile/:userId", authMiddleware, getUserProfile);
+router.post("/chat", authMiddleware, sendMessage);
+router.get("/chat/:friendId", authMiddleware, getMessages);
+router.delete("/chat/:friendId", authMiddleware, deleteChat);
+router.get("/keys/:friendId", authMiddleware, getPublicKey);
+router.post("/recommend", authMiddleware, recommendMedia);
+router.post("/mark-read", authMiddleware, markNotificationsAsRead);
 
 // Custom Lists Routes
 router.get("/lists/public", getPublicLists);
-router.get("/lists/me", getMyLists);
-router.get("/lists/:listId", getListById);
-router.post("/lists", createList);
-router.put("/lists/:listId", updateList);
-router.delete("/lists/:listId", deleteList);
-router.post("/lists/:listId/like", toggleLikeList);
+router.get("/lists/me", authMiddleware, getMyLists);
+router.get("/lists/:listId", optionalAuthMiddleware, getListById);
+router.post("/lists/:listId/share", authMiddleware, generateShareLink);
+router.post("/lists", authMiddleware, createList);
+router.put("/lists/:listId", authMiddleware, updateList);
+router.delete("/lists/:listId", authMiddleware, deleteList);
+router.post("/lists/:listId/like", authMiddleware, toggleLikeList);
 
 export default router;

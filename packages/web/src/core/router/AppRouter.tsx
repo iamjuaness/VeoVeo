@@ -112,9 +112,7 @@ export default function AppRouter() {
             path="/social/list/:id"
             element={
               <ErrorBoundary>
-                <PrivateRoute>
-                  <ListDetailPage />
-                </PrivateRoute>
+                <ListDetailPage />
               </ErrorBoundary>
             }
           />

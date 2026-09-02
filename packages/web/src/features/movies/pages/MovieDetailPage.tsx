@@ -51,7 +51,7 @@ export default function MovieDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
-  const { user, setUser, logout, accessToken } = useAuth();
+  const { user, setUser, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const { isDarkMode, toggleTheme } = useContext(ThemeContext);
   const [showMobileMenu, setShowMobileMenu] = useState(false);

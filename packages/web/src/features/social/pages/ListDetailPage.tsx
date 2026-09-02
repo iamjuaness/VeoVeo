@@ -323,7 +323,7 @@ export default function ListDetailPage() {
             {list.items.map((item) => (
               <Card
                 key={item.mediaId}
-                className="group relative rounded-3xl overflow-hidden border-0 bg-transparent shadow-none hover:translate-y-[-8px] transition-all duration-300"
+                className="group relative rounded-3xl overflow-hidden border-0 bg-transparent shadow-none hover:-translate-y-2 transition-all duration-300"
               >
                 <div className="aspect-2/3 relative rounded-3xl overflow-hidden shadow-xl">
                   <img

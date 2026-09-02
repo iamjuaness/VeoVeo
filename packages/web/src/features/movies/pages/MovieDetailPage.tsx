@@ -121,10 +121,8 @@ export default function MovieDetailPage() {
 
   useEffect(() => {
     async function fetchMovie() {
-      if (!id || !accessToken) return;
+      if (!id) return;
 
-      // Si no tenemos datos en el contexto, mostramos loading.
-      // Si ya tenemos datos (movieFromContext), mantenemos la vista optimista mientras carga el detalle completo.
       if (!movieFromContext) {
         setLoading(true);
       }
@@ -139,7 +137,7 @@ export default function MovieDetailPage() {
       }
     }
     if (id) fetchMovie();
-  }, [id, accessToken, movieFromContext]); // Dependencias actualizadas
+  }, [id, movieFromContext]);
 
   const incrementWatchCount = async (id: string) => {
     await incrementWatchCountContext(id);

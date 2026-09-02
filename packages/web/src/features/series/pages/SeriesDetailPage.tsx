@@ -89,19 +89,23 @@ export default function SeriesDetailPage() {
   const watchLater = seriesWatchLaterList.some((s: Series) => s.id === id);
 
   useEffect(() => {
-    if (!id || !user) return;
+    if (!id) return;
 
-    // Fetch both details and progress
     const fetchData = async () => {
+      setLoading(true);
       try {
-        const [details, progress] = await Promise.all([
-          getSeriesDetailById(id),
-          getSeriesProgressApi(id),
-        ]);
-
+        const details = await getSeriesDetailById(id);
         setSeries(details);
-        if (progress && progress.episodes) {
-          setWatchedEpisodes(progress.episodes);
+
+        if (user) {
+          try {
+            const progress = await getSeriesProgressApi(id);
+            if (progress && progress.episodes) {
+              setWatchedEpisodes(progress.episodes);
+            }
+          } catch (err) {
+            console.warn("No se pudo obtener el progreso de la serie:", err);
+          }
         }
       } catch (err) {
         console.error("Error fetching series data:", err);

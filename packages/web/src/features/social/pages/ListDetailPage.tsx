@@ -370,7 +370,10 @@ export default function ListDetailPage() {
                   </div>
                 </div>
                 <div className="pt-4 px-1">
-                  <h3 className="font-black text-sm uppercase italic line-clamp-1 group-hover:text-primary transition-colors">
+                  <h3
+                    className="font-black text-sm uppercase italic wrap-break-words group-hover:text-primary transition-colors"
+                    title={item.mediaTitle}
+                  >
                     {item.mediaTitle}
                   </h3>
                 </div>

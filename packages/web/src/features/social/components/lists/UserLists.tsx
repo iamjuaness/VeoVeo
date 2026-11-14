@@ -55,7 +55,7 @@ export const UserLists: React.FC = () => {
       await toggleLikeList(listId);
       // Refresh to get updated like count
       fetchData();
-    } catch (error) {
+    } catch {
       toast.error("Error al dar like");
     }
   };
@@ -73,7 +73,7 @@ const handleShare = async (list: CustomList) => {
 
     await navigator.clipboard.writeText(shareUrl);
     toast.success("Enlace copiado al portapapeles");
-  } catch (error) {
+  } catch {
     toast.error("Error al generar el enlace para compartir");
   }
 };

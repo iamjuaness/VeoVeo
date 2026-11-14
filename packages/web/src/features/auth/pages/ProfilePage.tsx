@@ -89,7 +89,7 @@ export default function ProfilePage() {
     predefinedAvatars[0];
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-28 lg:pb-8">
       {/* Hero Header */}
       <div className="relative h-48 sm:h-64 bg-linear-to-br from-primary/30 via-primary/10 to-background border-b border-border/50">
         <div className="absolute top-4 left-4 z-10">

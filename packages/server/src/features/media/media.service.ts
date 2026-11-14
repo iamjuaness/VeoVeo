@@ -1,6 +1,8 @@
 import MediaCacheModel, { IMediaCache } from "./media.model.js";
 import { tiffaraGet, TTL } from "../../core/http/tiffara.js";
 
+const STALE_MS = 30 * 24 * 60 * 60 * 1000;
+
 /**
  * Ensures a single media item is in the cache.
  * If not found, fetches from api.tiffara.com and saves to DB.
@@ -13,18 +15,18 @@ export async function ensureMediaInCache(
 
   // Try to find in cache first
   const cached = await MediaCacheModel.findOne({ id });
-  if (cached) return cached;
+  if (cached && Date.now() - new Date(cached.lastUpdated).getTime() < STALE_MS) return cached;
 
   try {
     const data = await tiffaraGet(`/titles/${encodeURIComponent(id)}`, TTL.title);
     if (!data) return null;
 
-    // upsert: two concurrent requests for the same title must not hit the unique index
+    // upsert: two concurrent requests for the same title must not hit the unique index.
+    // $set also refreshes entries older than STALE_MS (rating, poster, endYear change over time).
     return await MediaCacheModel.findOneAndUpdate(
       { id: data.id },
       {
-        $setOnInsert: {
-          id: data.id,
+        $set: {
           type: data.type,
           title: data.primaryTitle || data.originalTitle || "Unknown Title",
           year: data.startYear || 0,
@@ -37,10 +39,13 @@ export async function ensureMediaInCache(
           duration: data.runtimeSeconds || 0,
           lastUpdated: new Date(),
         },
+        $setOnInsert: { id: data.id },
       },
       { upsert: true, new: true },
     );
   } catch (error) {
+    // API down: serve the stale copy rather than nothing
+    if (cached) return cached;
     console.error(`Exception while fetching/caching media ${id}:`, error);
     return null;
   }

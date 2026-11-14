@@ -22,7 +22,7 @@ export interface ICustomList extends Document {
 
 const listSchema = new Schema<ICustomList>(
   {
-    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     userName: { type: String, required: true },
     userAvatar: { type: String },
     title: { type: String, required: true },
@@ -42,5 +42,7 @@ const listSchema = new Schema<ICustomList>(
   },
   { timestamps: true }
 );
+
+listSchema.index({ isPublic: 1, createdAt: -1 });
 
 export default model<ICustomList>("CustomList", listSchema);

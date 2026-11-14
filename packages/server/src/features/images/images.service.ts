@@ -36,6 +36,9 @@ export class ImagesService {
       return false;
     }
     if (u.protocol !== "https:") return false;
+    // IMAGE_HOSTS="m.media-amazon.com,..." turns this into an allowlist (recommended in production)
+    const allow = (process.env.IMAGE_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+    if (allow.length && !allow.some((h) => u.hostname.toLowerCase() === h || u.hostname.toLowerCase().endsWith(`.${h}`))) return false;
     const h = u.hostname.toLowerCase();
     if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".internal") || h.endsWith(".local")) return false;
     if (h.startsWith("[") || h.includes(":")) return false; // IPv6 literals
@@ -64,7 +67,19 @@ export class ImagesService {
   /**
    * Obtiene la imagen optimizada (de la caché o descargando y procesando la original).
    */
-  static async getOptimizedImage(options: OptimizeOptions): Promise<string> {
+  static getOptimizedImage(options: OptimizeOptions): Promise<string> {
+    // the same image requested by many clients at once is downloaded and encoded once
+    const key = this.getCacheKey(options);
+    const pending = this.inflight.get(key);
+    if (pending) return pending;
+    const p = this.render(options).finally(() => this.inflight.delete(key));
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  private static inflight = new Map<string, Promise<string>>();
+
+  private static async render(options: OptimizeOptions): Promise<string> {
     await ensureCacheDir();
 
     const cacheFilename = this.getCacheKey(options);
@@ -117,7 +132,15 @@ export class ImagesService {
       pipeline = pipeline.webp({ quality });
 
       // Guardar en la caché
-      await pipeline.toFile(cacheFilePath);
+      // write to a temp file, then rename: concurrent readers never see a half-written image
+      const tmp = `${cacheFilePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+      try {
+        await pipeline.toFile(tmp);
+        await fs.rename(tmp, cacheFilePath);
+      } catch (e) {
+        await fs.rm(tmp, { force: true });
+        throw e;
+      }
 
       return cacheFilePath;
     } catch (error) {

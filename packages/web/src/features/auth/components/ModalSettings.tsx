@@ -133,7 +133,7 @@ export function ModalSettings({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-2xl h-[80vh] flex flex-col overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl h-[min(80dvh,720px)] flex flex-col overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Configuración</DialogTitle>
           <DialogDescription>

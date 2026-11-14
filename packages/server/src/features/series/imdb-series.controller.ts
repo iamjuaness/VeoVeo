@@ -71,6 +71,7 @@ export async function fetchSeasonEpisodes(req: Request, res: Response) {
 export async function getAllEpisodesInternal(id: string): Promise<any[]> {
   const allEpisodes: any[] = [];
   let pageToken: string | undefined;
+  let pages = 0;
 
   try {
     do {
@@ -83,7 +84,7 @@ export async function getAllEpisodesInternal(id: string): Promise<any[]> {
       if (!data) break;
       allEpisodes.push(...(data.episodes || []));
       pageToken = data.nextPageToken;
-    } while (pageToken);
+    } while (pageToken && ++pages < 100); // guard: a repeating token must not loop forever
   } catch (err) {
     console.error("Error in getAllEpisodesInternal:", err);
   }

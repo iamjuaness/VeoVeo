@@ -1,3 +1,4 @@
+import { readJSON } from "../../../shared/lib/storage";
 import { useState, useEffect, useRef } from "react";
 import { Stats } from "../../stats/components/Stats";
 import { MovieSearchBar } from "../components/MovieSearchBar";
@@ -69,14 +70,11 @@ export default function MovieTracker() {
     watched: Genre;
     watchLater: Genre;
   }>(() => {
-    const saved = localStorage.getItem("moviesSelectedGenres");
-    return saved
-      ? JSON.parse(saved)
-      : {
+    return readJSON("moviesSelectedGenres", {
           all: "All",
           watched: "All",
           watchLater: "All",
-        };
+        });
   });
 
   // Tipo para el filtro de rating
@@ -88,14 +86,11 @@ export default function MovieTracker() {
     watched: RatingValue;
     watchLater: RatingValue;
   }>(() => {
-    const saved = localStorage.getItem("moviesSelectedRatings");
-    return saved
-      ? JSON.parse(saved)
-      : {
+    return readJSON("moviesSelectedRatings", {
           all: "All",
           watched: "All",
           watchLater: "All",
-        };
+        });
   });
 
   const [watchedOrder, setWatchedOrder] = useState<"asc" | "desc">(
@@ -327,7 +322,7 @@ export default function MovieTracker() {
             >
               <div className="w-9 h-9 relative group-hover:scale-110 transition-transform duration-300">
                 <img
-                  src="pelicula-de-video.png"
+                  src="/pelicula-de-video.png"
                   alt="CineMate Logo"
                   className="object-contain w-full h-full drop-shadow-md"
                 />
@@ -521,7 +516,7 @@ export default function MovieTracker() {
         </header>
 
         {/* Grid de películas */}
-        <main className="container mx-auto px-4 py-8">
+        <main className="container mx-auto px-4 py-6 sm:py-8 pb-28 lg:pb-8">
           {/* Selector de género y filtros mejorados */}
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8 sticky top-[72px] z-30 bg-background/80 backdrop-blur-md p-4 rounded-xl border shadow-sm transition-all duration-300">
             <div className="flex items-center gap-2">

@@ -831,7 +831,7 @@ export default function StatsPage() {
         </div>
       </div>
 
-      <main className="container mx-auto px-4 pb-8" ref={reportRef}>
+      <main className="container mx-auto px-4 pb-28 lg:pb-8" ref={reportRef}>
         <div>
           {/* Estadísticas generales */}
           <div className="mb-6">

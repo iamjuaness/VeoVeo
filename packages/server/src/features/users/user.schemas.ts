@@ -2,14 +2,14 @@ import { object, string, TypeOf } from "zod";
 
 export const registerSchema = object({
   body: object({
-    name: string().nonempty("Name is required"),
-    email: string().nonempty("Email is required").email("Invalid email"),
+    name: string().trim().nonempty("Name is required").max(50, "Max 50 chars"),
+    email: string().trim().toLowerCase().nonempty("Email is required").email("Invalid email"),
     password: string()
       .nonempty("Password is required")
       .min(8, "Min 8 chars")
       .max(64, "Max 64 chars"),
     passwordConfirm: string().nonempty("Please confirm your password"),
-    selectedAvatar: string().nonempty("Please select an avatar"),
+    selectedAvatar: string().nonempty("Please select an avatar").max(200),
   }).refine((data) => data.password === data.passwordConfirm, {
     path: ["passwordConfirm"],
     message: "Passwords don't match",
@@ -18,7 +18,7 @@ export const registerSchema = object({
 
 export const loginSchema = object({
   body: object({
-    email: string().nonempty("Email is required").email(),
+    email: string().trim().toLowerCase().nonempty("Email is required").email(),
     password: string().nonempty("Password is required"),
   }),
 });

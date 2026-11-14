@@ -149,7 +149,7 @@ export function Slider({
           <button
             key={index}
             onClick={() => goToSlide(index)}
-            className={`h-1.5 rounded-full transition-all ${
+            className={`relative h-1.5 rounded-full transition-all before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] ${
               index === currentSlide
                 ? "bg-white w-10"
                 : "bg-white/50 w-6 hover:bg-white/70"

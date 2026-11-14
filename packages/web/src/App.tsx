@@ -36,7 +36,7 @@ function App() {
           </AuthProvider>
         </ThemeProvider>
       </ErrorBoundary>
-      <Toaster position="top-right" richColors closeButton />
+      <Toaster position="top-center" richColors closeButton />
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );

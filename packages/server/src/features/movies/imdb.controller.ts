@@ -17,7 +17,7 @@ export async function fetchMoviesBatchRaw(
     Math.max(Math.floor(Number(options?.concurrentRequests)) || 4, 1),
     8,
   );
-  const delayMs = Math.min(Math.max(Number(options?.delayMs) || 1000, 0), 5000);
+  const delayMs = Math.min(Math.max(Number(options?.delayMs) || 1000, 0), 2000);
 
   const batches: string[][] = [];
   for (let i = 0; i < ids.length; i += concurrentRequests) {

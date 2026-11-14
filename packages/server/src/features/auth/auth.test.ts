@@ -4,6 +4,7 @@ import app from '../../app.js';
 import User from '../users/user.model.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { hashToken } from '../../core/config/jwt.js';
 
 // Mock User model
 vi.mock('../users/user.model.js', () => {
@@ -24,6 +25,7 @@ vi.mock('../users/user.model.js', () => {
       findOne: vi.fn(),
       create: vi.fn(),
       findById: vi.fn(),
+      updateOne: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
     },
     // If needed for instantiation
     User: vi.fn(),
@@ -40,6 +42,7 @@ describe('Auth Controller Integration Tests', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(User.updateOne).mockResolvedValue({ modifiedCount: 1 } as any);
   });
 
   describe('POST /api/auth/register', () => {
@@ -236,7 +239,33 @@ describe('Auth Controller Integration Tests', () => {
       expect(response.status).toBe(200);
       expect(response.body).toHaveProperty('accessToken');
       expect(response.body).toHaveProperty('refreshToken');
-      expect(mockUser.save).toHaveBeenCalled();
+      expect(User.updateOne).toHaveBeenCalled();
+    });
+
+    it('should accept a hashed session token and reject a second use (rotation)', async () => {
+      const token = jwt.sign({ id: 'mock_user_id_999', jti: 'a' }, JWT_SECRET);
+      const mockUser = { _id: 'mock_user_id_999', name: 'Jane', email: 'j@e.com', selectedAvatar: 'a', refreshTokens: [hashToken(token)] };
+      vi.mocked(User.findById).mockResolvedValue(mockUser as any);
+
+      const ok = await request(app).post('/api/auth/refresh').send({ refreshToken: token });
+      expect(ok.status).toBe(200);
+
+      // parallel refresh lost the race: filter no longer matches
+      vi.mocked(User.updateOne).mockResolvedValueOnce({ modifiedCount: 0 } as any);
+      const lost = await request(app).post('/api/auth/refresh').send({ refreshToken: token });
+      expect(lost.status).toBe(403);
+    });
+  });
+
+  describe('POST /api/auth/logout', () => {
+    it('revokes only the given session', async () => {
+      const token = jwt.sign({ id: 'mock_user_id_999' }, JWT_SECRET);
+      const res = await request(app).post('/api/auth/logout').send({ refreshToken: token });
+      expect(res.status).toBe(200);
+      expect(User.updateOne).toHaveBeenCalledWith(
+        { _id: 'mock_user_id_999' },
+        { $pull: { refreshTokens: hashToken(token) } },
+      );
     });
   });
 });

@@ -11,6 +11,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      workbox: { cleanupOutdatedCaches: true, skipWaiting: true, clientsClaim: true, navigateFallbackDenylist: [/^\/api\//, /^\/assets\//] },
       includeAssets: ["favicon.ico", "apple-touch-icon.png", "masked-icon.svg"],
       manifest: {
         name: "VeoVeo",

@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RotateCcw, Home } from "lucide-react";
 import { Button } from "./ui/button";
+import { isChunkError, reloadOnceForChunkError } from "../lib/lazyWithRetry";
 
 interface Props {
   children?: ReactNode;
@@ -25,6 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Uncaught error:", error, errorInfo);
+    if (isChunkError(error)) reloadOnceForChunkError();
   }
 
   private handleReset = () => {
@@ -57,8 +59,9 @@ export class ErrorBoundary extends Component<Props, State> {
                 Vaya, algo salió mal
               </h1>
               <p className="text-muted-foreground">
-                La aplicación ha experimentado un error inesperado. Hemos
-                registrado el problema para solucionarlo.
+                {this.state.error && isChunkError(this.state.error)
+                  ? "Hay una versión nueva de la aplicación. Recarga para actualizar."
+                  : "La aplicación ha experimentado un error inesperado."}
               </p>
               {this.state.error && (
                 <div className="mt-4 p-3 bg-muted rounded-md text-left text-xs font-mono overflow-auto max-h-32 border">

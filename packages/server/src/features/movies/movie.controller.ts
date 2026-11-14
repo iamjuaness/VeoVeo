@@ -208,7 +208,6 @@ export async function getUserMovieStatus(req: Request, res: Response) {
   const { id } = req;
 
   // Use aggregation to fetch everything in one DB round trip
-  const start = Date.now();
   const [result] = await User.aggregate([
     { $match: { _id: new mongoose.Types.ObjectId(id) } },
     {

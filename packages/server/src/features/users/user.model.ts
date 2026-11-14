@@ -77,11 +77,12 @@ export interface IUser extends Document {
   }[];
   publicKey?: string;
   refreshToken?: string;
+  refreshTokens: string[];
 }
 
 const userSchema = new Schema<IUser>({
   name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true },
   selectedAvatar: { type: String, required: false },
   friends: [{ type: Schema.Types.ObjectId, ref: "User", default: [] }],
@@ -143,7 +144,8 @@ const userSchema = new Schema<IUser>({
     region: { type: String, default: "España" },
   },
   publicKey: { type: String, default: "" },
-  refreshToken: { type: String },
+  refreshToken: { type: String }, // legacy single-session token, migrated on next refresh
+  refreshTokens: { type: [String], default: [] }, // sha256 of each active session (max 5)
   reviews: [
     {
       mediaId: { type: String, required: true },

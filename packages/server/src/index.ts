@@ -2,7 +2,13 @@ import app, { server } from "./app.js";
 import mongoose from "mongoose";
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI!;
+const MONGO_URI = process.env.MONGO_URI;
+if (!MONGO_URI) {
+  console.error("MONGO_URI is required");
+  process.exit(1);
+}
+
+process.on("unhandledRejection", (reason) => console.error("Unhandled rejection:", reason));
 
 mongoose
   .connect(MONGO_URI)

@@ -87,11 +87,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   // Función para cerrar sesión
   const logout = () => {
     // Revoke the refresh token server side (best effort)
-    const token = localStorage.getItem("accessToken");
-    if (token) {
+    const stored = localStorage.getItem("refreshToken");
+    if (stored) {
       fetch(`${API_BASE_URL}api/auth/logout`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: stored }),
       }).catch(() => {});
     }
     localStorage.removeItem("accessToken");

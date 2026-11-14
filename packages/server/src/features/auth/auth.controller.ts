@@ -1,7 +1,26 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import User from "../users/user.model.js";
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../../core/config/jwt.js";
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+  hashToken,
+} from "../../core/config/jwt.js";
+
+const MAX_SESSIONS = 5;
+
+const tokensFor = (user: any) => ({
+  accessToken: signAccessToken({ id: String(user._id), email: user.email, name: user.name, avatar: user.selectedAvatar }),
+  refreshToken: signRefreshToken(String(user._id)),
+});
+
+// one entry per device; the oldest session is dropped past MAX_SESSIONS
+const addSession = (userId: unknown, refreshToken: string) =>
+  User.updateOne(
+    { _id: userId },
+    { $push: { refreshTokens: { $each: [hashToken(refreshToken)], $slice: -MAX_SESSIONS } } },
+  );
 
 export async function register(req: Request, res: Response) {
   const { name, email, password, passwordConfirm, selectedAvatar } = req.body;
@@ -16,11 +35,8 @@ export async function register(req: Request, res: Response) {
     const hashed = await bcrypt.hash(password, 10);
     const user = await User.create({ name, email, password: hashed, selectedAvatar });
 
-    const accessToken = signAccessToken({ id: String(user._id), email: user.email, name: user.name, avatar: user.selectedAvatar });
-    const refreshToken = signRefreshToken(String(user._id));
-
-    user.refreshToken = refreshToken;
-    await user.save();
+    const { accessToken, refreshToken } = tokensFor(user);
+    await addSession(user._id, refreshToken);
 
     return res.status(201).json({
       message: "User created!",
@@ -31,12 +47,13 @@ export async function register(req: Request, res: Response) {
       id: user._id,
       avatar: user.selectedAvatar
     });
-  } catch (error) {
+  } catch (error: any) {
+    // unique index: two simultaneous registrations with the same email
+    if (error?.code === 11000) return res.status(409).json({ message: "Email already registered" });
     console.error(error);
     return res.status(500).json({ message: "Server error" });
   }
 }
-
 
 export async function login(req: Request, res: Response) {
   const { email, password } = req.body;
@@ -47,12 +64,8 @@ export async function login(req: Request, res: Response) {
     const valid = await bcrypt.compare(password, user.password);
     if (!valid) return res.status(401).json({ message: "Invalid credentials" });
 
-    const accessToken = signAccessToken({ id: String(user._id), email: user.email, name: user.name, avatar: user.selectedAvatar });
-    const refreshToken = signRefreshToken(String(user._id));
-
-    // Guardar el refresh token en el usuario para validación posterior (y revocación)
-    user.refreshToken = refreshToken;
-    await user.save();
+    const { accessToken, refreshToken } = tokensFor(user);
+    await addSession(user._id, refreshToken);
 
     return res.json({
       accessToken,
@@ -77,35 +90,46 @@ export async function refresh(req: Request, res: Response) {
   try {
     const decoded = verifyRefreshToken(refreshToken);
     const user = await User.findById(decoded.id);
+    if (!user) return res.status(403).json({ message: "Invalid refresh token" });
 
-    // Verificamos que el usuario exista y que el token coincida con el almacenado
-    if (!user || user.refreshToken !== refreshToken) {
+    const oldHash = hashToken(refreshToken);
+    const isSession = (user.refreshTokens ?? []).includes(oldHash);
+    const isLegacy = !isSession && user.refreshToken === refreshToken;
+    if (!isSession && !isLegacy) {
       return res.status(403).json({ message: "Invalid refresh token" });
     }
 
-    // Generar nuevos tokens (Rotación de Refresh Token para mayor seguridad)
-    const newAccessToken = signAccessToken({ id: String(user._id), email: user.email, name: user.name, avatar: user.selectedAvatar });
-    const newRefreshToken = signRefreshToken(String(user._id));
+    // Rotation. The filter makes it atomic: of two parallel refreshes with the same token only one wins.
+    const { accessToken, refreshToken: newRefreshToken } = tokensFor(user);
+    const newHash = hashToken(newRefreshToken);
+    const result = isSession
+      ? await User.updateOne(
+          { _id: user._id, refreshTokens: oldHash },
+          { $set: { "refreshTokens.$": newHash } },
+        )
+      : await User.updateOne(
+          { _id: user._id, refreshToken },
+          { $unset: { refreshToken: 1 }, $push: { refreshTokens: { $each: [newHash], $slice: -MAX_SESSIONS } } },
+        );
+    if (!result.modifiedCount) return res.status(403).json({ message: "Invalid refresh token" });
 
-    user.refreshToken = newRefreshToken;
-    await user.save();
-
-    return res.json({
-      accessToken: newAccessToken,
-      refreshToken: newRefreshToken
-    });
+    return res.json({ accessToken, refreshToken: newRefreshToken });
   } catch (error) {
     console.error("Error en refresh token:", error);
     return res.status(403).json({ message: "Invalid or expired refresh token" });
   }
 }
 
+// Revokes only the session that sends its refresh token (other devices stay logged in).
+// Public on purpose: the access token is often already expired when the user logs out.
 export async function logout(req: Request, res: Response) {
+  const { refreshToken } = req.body ?? {};
+  if (typeof refreshToken !== "string" || !refreshToken) return res.json({ message: "Logged out" });
   try {
-    await User.updateOne({ _id: req.id }, { $unset: { refreshToken: 1 } });
-    return res.json({ message: "Logged out" });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: "Server error" });
+    const decoded = verifyRefreshToken(refreshToken);
+    await User.updateOne({ _id: decoded.id }, { $pull: { refreshTokens: hashToken(refreshToken) } });
+  } catch {
+    // invalid or expired token: nothing to revoke
   }
+  return res.json({ message: "Logged out" });
 }

@@ -1,3 +1,4 @@
+import { readJSON } from "../../../shared/lib/storage";
 import { useState, useMemo, useEffect, useRef, useContext } from "react";
 import { Stats } from "../../stats/components/Stats";
 import { SeriesSearchBar } from "../components/SeriesSearchBar";
@@ -68,15 +69,12 @@ export default function SeriesTracker() {
     watchLater: Genre;
     inProgress: Genre;
   }>(() => {
-    const saved = localStorage.getItem("seriesSelectedGenres");
-    return saved
-      ? JSON.parse(saved)
-      : {
+    return readJSON("seriesSelectedGenres", {
           all: "All",
           watched: "All",
           watchLater: "All",
           inProgress: "All",
-        };
+        });
   });
 
   type RatingValue = "All" | 5 | 6 | 7 | 8 | 9 | 10;
@@ -87,15 +85,12 @@ export default function SeriesTracker() {
     watchLater: RatingValue;
     inProgress: RatingValue;
   }>(() => {
-    const saved = localStorage.getItem("seriesSelectedRatings");
-    return saved
-      ? JSON.parse(saved)
-      : {
+    return readJSON("seriesSelectedRatings", {
           all: "All",
           watched: "All",
           watchLater: "All",
           inProgress: "All",
-        };
+        });
   });
 
   const [watchedOrder, setWatchedOrder] = useState<"asc" | "desc">(
@@ -321,7 +316,7 @@ export default function SeriesTracker() {
             >
               <div className="w-9 h-9 relative group-hover:scale-110 transition-transform duration-300">
                 <img
-                  src="pelicula-de-video.png"
+                  src="/pelicula-de-video.png"
                   alt="CineMate Logo"
                   className="object-contain w-full h-full drop-shadow-md"
                 />
@@ -456,7 +451,7 @@ export default function SeriesTracker() {
 
       <div className="pt-18">
         {/* Main Content */}
-        <main className="container mx-auto px-4 py-8 pt-24">
+        <main className="container mx-auto px-4 py-6 sm:py-8 pt-24 pb-28 lg:pb-8">
           {/* Featured Slider */}
           {(loading && series.length === 0) ? (
             <SliderSkeleton />

@@ -1,5 +1,6 @@
 // AppRouter.tsx
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyWithRetry as lazy } from "../../shared/lib/lazyWithRetry";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { BottomNav } from "../../shared/components/layout/BottomNav";
 import PrivateRoute from "../../shared/components/common/PrivateRoute.tsx";

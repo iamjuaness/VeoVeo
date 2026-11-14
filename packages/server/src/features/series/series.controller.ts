@@ -92,11 +92,6 @@ export async function toggleSeriesWatchLater(req: Request, res: Response) {
   let newSeriesData;
   let isAdding = false;
 
-  // Cache series metadata when adding to watch later
-  if (!user.seriesWatchLater.includes(seriesId)) {
-    await ensureMediaInCache(seriesId);
-  }
-
   if (user.seriesWatchLater.includes(seriesId)) {
     user.seriesWatchLater = user.seriesWatchLater.filter(
       (id) => id !== seriesId
@@ -123,7 +118,6 @@ export async function toggleSeriesWatchLater(req: Request, res: Response) {
 export async function getUserSeriesStatus(req: Request, res: Response) {
   const { id } = req;
 
-  const start = Date.now();
   const [result] = await User.aggregate([
     { $match: { _id: new mongoose.Types.ObjectId(id) } },
     {
@@ -427,7 +421,11 @@ export async function markSeasonWatched(req: Request, res: Response) {
 
   // 1. Determine Episode List (Client provided OR Server Fetch)
   if (Array.isArray(episodes) && episodes.length > 0) {
-    targetEpisodes = episodes;
+    // client list: bounded and sanitised (NaN / negative / huge numbers would be stored as is)
+    targetEpisodes = episodes
+      .slice(0, 500)
+      .filter((e: any) => isPosInt(e?.episodeNumber) && e.episodeNumber > 0)
+      .map((e: any) => ({ episodeNumber: e.episodeNumber }));
   } else {
     // Server-side fetch (Auth source)
     try {
@@ -586,6 +584,9 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
     });
   }
 
+  // O(1) lookup: the old nested find() was O(episodes^2) on long series
+  const byKey = new Map<string, any>(newEpisodes.map((e) => [`${e.seasonNumber}:${e.episodeNumber}`, e]));
+
   // Add new episodes
   let episodesAdded = 0;
   if (Array.isArray(targetSeasons)) {
@@ -594,18 +595,18 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
         if (season.episodeCount <= 0) return;
 
         for (let ep = 1; ep <= season.episodeCount; ep++) {
-          const existingEp = newEpisodes.find(
-            (e) =>
-              e.seasonNumber === season.seasonNumber && e.episodeNumber === ep
-          );
+          const key = `${season.seasonNumber}:${ep}`;
+          const existingEp = byKey.get(key);
 
           if (!existingEp) {
-            newEpisodes.push({
+            const created = {
               seasonNumber: season.seasonNumber,
               episodeNumber: ep,
               watchedAt: now,
               count: 1,
-            });
+            };
+            newEpisodes.push(created);
+            byKey.set(key, created);
             episodesAdded++;
           } else if (increment) {
             existingEp.count = (existingEp.count || 1) + 1;
@@ -642,12 +643,7 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
   user.markModified("seriesWatched");
 
   try {
-    const savedUser = await user.save();
-
-    // Verify what was actually saved
-    const verifyEntry = savedUser.seriesWatched.find(
-      (s: any) => s.seriesId === seriesId
-    );
+    await user.save();
   } catch (error) {
     console.error("[MarkAll] Error saving user seriesWatched:", error);
     return res.status(500).json({ message: "Error saving progress" });
@@ -667,6 +663,8 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
 export async function getSeriesProgress(req: Request, res: Response) {
   const userId = req.id;
   const { id: seriesId } = req.params;
+
+  if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
   const user = await User.findById(userId);
   if (!user) return res.status(404).json({ message: "User not found" });

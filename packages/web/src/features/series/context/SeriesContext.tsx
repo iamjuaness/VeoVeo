@@ -124,6 +124,9 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
     Record<string, boolean>
   >({});
   const isFetchingRef = useRef(false);
+  // a page change that arrives while a fetch is in flight is replayed when it ends
+  const pendingFeedRef = useRef(false);
+  const [feedTick, setFeedTick] = useState(0);
 
   // TanStack Query for User Series Status
   const { data: userSeriesStatus, isLoading: statsLoading } = useQuery({
@@ -304,7 +307,11 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
 
   // Pagination & Loading
   useEffect(() => {
-    if (filterStatus !== "all" || activeSearchTerm || !hasMore || isFetchingRef.current) return;
+    if (filterStatus !== "all" || activeSearchTerm || !hasMore) return;
+    if (isFetchingRef.current) {
+      pendingFeedRef.current = true;
+      return;
+    }
 
     isFetchingRef.current = true;
     setLoading(true);
@@ -331,8 +338,12 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
       .finally(() => {
         setLoading(false);
         isFetchingRef.current = false;
+        if (pendingFeedRef.current) {
+          pendingFeedRef.current = false;
+          setFeedTick((t) => t + 1);
+        }
       });
-  }, [currentPage, activeSearchTerm, filterStatus]);
+  }, [currentPage, activeSearchTerm, filterStatus, feedTick]);
 
   // Search logic
   const performSearch = async (query: string) => {

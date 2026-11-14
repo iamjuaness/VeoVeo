@@ -63,7 +63,7 @@ export default function ListDetailPage() {
     try {
       const data = await getListById(id!, shareToken);
       setList(data);
-    } catch (error) {
+    } catch {
       toast.error("Error al cargar la lista");
       navigate("/social");
     } finally {
@@ -82,7 +82,7 @@ export default function ListDetailPage() {
       await deleteList(list._id || list.id || "");
       toast.success("Lista eliminada");
       navigate("/social");
-    } catch (error) {
+    } catch {
       toast.error("Error al eliminar la lista");
     }
   };
@@ -98,7 +98,7 @@ export default function ListDetailPage() {
         : list.likes.filter((id) => id !== user.id);
 
       setList({ ...list, likes: newLikes });
-    } catch (error) {
+    } catch {
       toast.error("Error al dar like");
     } finally {
       setIsLiking(false);
@@ -117,7 +117,7 @@ export default function ListDetailPage() {
       });
       setList(updatedList);
       toast.success("Elemento eliminado de la lista");
-    } catch (error) {
+    } catch {
       toast.error("Error al eliminar el elemento");
     }
   };
@@ -137,7 +137,7 @@ export default function ListDetailPage() {
 
       await navigator.clipboard.writeText(shareUrl);
       toast.success("Enlace copiado al portapapeles");
-    } catch (error) {
+    } catch {
       toast.error("Error al generar el enlace");
     } finally {
       setIsSharing(false);
@@ -158,7 +158,7 @@ export default function ListDetailPage() {
   const hasLiked = user && list.likes.includes(user.id);
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen bg-background pb-28 lg:pb-8">
       <div className="relative overflow-hidden bg-muted/30 border-b">
         <div className="absolute inset-0 bg-linear-to-b from-primary/5 to-transparent" />
 

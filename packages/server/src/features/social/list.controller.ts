@@ -2,6 +2,32 @@ import { Request, Response } from "express";
 import CustomListModel from "./list.model.js";
 import UserModel from "../users/user.model.js";
 import crypto from "node:crypto";
+import mongoose from "mongoose";
+
+const MAX_ITEMS = 500;
+
+// Returns a clean items array or null when the input is malformed
+function cleanItems(items: unknown) {
+  if (items === undefined) return [];
+  if (!Array.isArray(items) || items.length > MAX_ITEMS) return null;
+  const out = [];
+  for (const it of items) {
+    if (
+      typeof it?.mediaId !== "string" || !it.mediaId || it.mediaId.length > 32 ||
+      !["movie", "series"].includes(it.mediaType) ||
+      [it.mediaTitle, it.mediaPoster].some((v) => v !== undefined && v !== null && (typeof v !== "string" || v.length > 500))
+    ) return null;
+    out.push({ mediaId: it.mediaId, mediaType: it.mediaType, mediaTitle: it.mediaTitle, mediaPoster: it.mediaPoster, addedAt: isNaN(Date.parse(it.addedAt)) ? undefined : it.addedAt });
+  }
+  return out;
+}
+
+const validText = (title: unknown, description: unknown, isPublic: unknown) =>
+  (title === undefined || (typeof title === "string" && title.trim().length > 0 && title.length <= 100)) &&
+  (description === undefined || description === null || (typeof description === "string" && description.length <= 1000)) &&
+  (isPublic === undefined || typeof isPublic === "boolean");
+
+const badId = (id: string) => !mongoose.isValidObjectId(id);
 
 // shareToken is a secret: only the owner receives it
 const present = (list: any, isOwner: boolean) => {
@@ -18,6 +44,10 @@ export const createList = async (req: Request, res: Response) => {
     if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({ message: "Title is required" });
     }
+    const cleaned = cleanItems(items);
+    if (!validText(title, description, isPublic) || !cleaned) {
+      return res.status(400).json({ message: "Invalid list data" });
+    }
 
     const user = await UserModel.findById(userId);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -26,9 +56,9 @@ export const createList = async (req: Request, res: Response) => {
       userId,
       userName: user.name,
       userAvatar: user.selectedAvatar,
-      title,
+      title: title.trim(),
       description,
-      items: items || [],
+      items: cleaned,
       isPublic: isPublic !== undefined ? isPublic : true,
       likes: [],
     });
@@ -56,7 +86,8 @@ export const getPublicLists = async (req: Request, res: Response) => {
   try {
     const lists = await CustomListModel.find({ isPublic: true })
       .sort({ createdAt: -1 })
-      .limit(20);
+      .limit(20)
+      .lean();
     res.json(lists.map((l) => present(l, false)));
   } catch (error) {
     console.error("Error in getPublicLists:", error);
@@ -70,6 +101,7 @@ export const getListById = async (req: Request, res: Response) => {
     const { token } = req.query as { token?: string };
     const currentUserId = (req as any).id as string | undefined;
 
+    if (badId(listId)) return res.status(404).json({ message: "List not found" });
     const list = await CustomListModel.findById(listId);
 
     if (!list) return res.status(404).json({ message: "List not found" });
@@ -93,6 +125,7 @@ export const generateShareLink = async (req: Request, res: Response) => {
     const { listId } = req.params;
     const userId = (req as any).id;
 
+    if (badId(listId)) return res.status(404).json({ message: "List not found" });
     const list = await CustomListModel.findById(listId);
     if (!list) return res.status(404).json({ message: "List not found" });
 
@@ -118,6 +151,7 @@ export const updateList = async (req: Request, res: Response) => {
     const userId = (req as any).id;
     const { title, description, items, isPublic } = req.body;
 
+    if (badId(listId)) return res.status(404).json({ message: "List not found" });
     const list = await CustomListModel.findById(listId);
     if (!list) return res.status(404).json({ message: "List not found" });
 
@@ -125,9 +159,14 @@ export const updateList = async (req: Request, res: Response) => {
       return res.status(403).json({ message: "Unauthorized" });
     }
 
-    if (title) list.title = title;
+    const cleaned = items === undefined ? undefined : cleanItems(items);
+    if (!validText(title, description, isPublic) || cleaned === null) {
+      return res.status(400).json({ message: "Invalid list data" });
+    }
+
+    if (title) list.title = title.trim();
     if (description !== undefined) list.description = description;
-    if (items) list.items = items;
+    if (cleaned) list.items = cleaned as any;
     if (isPublic !== undefined) list.isPublic = isPublic;
     // Going private invalidates shared links
     if (isPublic === false) list.shareToken = undefined;
@@ -145,6 +184,7 @@ export const deleteList = async (req: Request, res: Response) => {
     const { listId } = req.params;
     const userId = (req as any).id;
 
+    if (badId(listId)) return res.status(404).json({ message: "List not found" });
     const list = await CustomListModel.findById(listId);
     if (!list) return res.status(404).json({ message: "List not found" });
 
@@ -165,6 +205,7 @@ export const toggleLikeList = async (req: Request, res: Response) => {
     const { listId } = req.params;
     const userId = (req as any).id;
 
+    if (badId(listId)) return res.status(404).json({ message: "List not found" });
     const list = await CustomListModel.findById(listId);
     if (!list) return res.status(404).json({ message: "List not found" });
 

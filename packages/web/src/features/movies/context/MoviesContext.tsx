@@ -122,6 +122,9 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
   const [selectedGenre, setSelectedGenre] = useState<Genre>("All");
   const [genreMovies, setGenreMovies] = useState<Movie[]>([]);
   const isFetchingRef = useRef(false);
+  // a page change that arrives while a fetch is in flight is replayed when it ends
+  const pendingFeedRef = useRef(false);
+  const [feedTick, setFeedTick] = useState(0);
 
   // TanStack Query for User Movie Status
   const { data: userMovieStatus, isLoading: statsLoading } = useQuery({
@@ -294,7 +297,11 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
 
   // Pagination & Feed Loading
   useEffect(() => {
-    if (filterStatus !== "all" || activeSearchTerm || !hasMore || isFetchingRef.current) return;
+    if (filterStatus !== "all" || activeSearchTerm || !hasMore) return;
+    if (isFetchingRef.current) {
+      pendingFeedRef.current = true;
+      return;
+    }
 
     isFetchingRef.current = true;
     setLoading(true);
@@ -321,8 +328,12 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
       .finally(() => {
         setLoading(false);
         isFetchingRef.current = false;
+        if (pendingFeedRef.current) {
+          pendingFeedRef.current = false;
+          setFeedTick((t) => t + 1);
+        }
       });
-  }, [currentPage, selectedGenre, activeSearchTerm, filterStatus]); // Re-run feed fetch
+  }, [currentPage, selectedGenre, activeSearchTerm, filterStatus, feedTick]); // Re-run feed fetch
 
   // Search logic
   const performSearch = async (query: string) => {

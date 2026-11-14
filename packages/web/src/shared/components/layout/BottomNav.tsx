@@ -15,7 +15,7 @@ export function BottomNav() {
   const { user } = useAuth();
 
   const navItems = [
-    { label: "Cine", path: "/", icon: Film },
+    { label: "Cine", path: "/home", icon: Film },
     { label: "Series", path: "/series", icon: Tv },
     { label: "Social", path: "/social", icon: Users, authRequired: true },
     {
@@ -34,14 +34,14 @@ export function BottomNav() {
       <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-xl border-t border-border/50 flex justify-around items-center h-auto pt-3 pb-safe lg:hidden">
         {filteredItems.map((item) => {
           const Icon = item.icon;
-          const isActive = path === item.path;
+          const isActive = path === item.path || path.startsWith(item.path + "/");
           return (
             <Link
               key={item.path}
               to={item.path}
               className={`flex flex-col items-center justify-center w-full h-full gap-1 transition-all duration-300 relative ${
                 isActive
-                  ? "text-primary scale-110"
+                  ? "text-primary"
                   : "text-muted-foreground hover:text-primary/70"
               }`}
             >
@@ -60,7 +60,7 @@ export function BottomNav() {
             to="/profile"
             className={`flex flex-col items-center justify-center w-full h-full gap-1 transition-all duration-300 relative ${
               path === "/profile"
-                ? "text-primary scale-110"
+                ? "text-primary"
                 : "text-muted-foreground hover:text-primary/70"
             }`}
           >

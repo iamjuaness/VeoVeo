@@ -5,6 +5,9 @@ import { FriendRequest } from "@veoveo/shared";
 import mongoose from "mongoose";
 import { io } from "../../app.js";
 
+const str = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
+const SOCIAL_KEYS = ["instagram", "twitter", "facebook", "other"] as const;
+
 const escapeRegex = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const searchUsers = async (req: Request, res: Response) => {
@@ -40,6 +43,9 @@ export const searchUsers = async (req: Request, res: Response) => {
 export const getUserProfile = async (req: Request, res: Response) => {
   try {
     const { userId } = req.params;
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
     const user = await UserModel.findById(userId)
       .select(
         "name selectedAvatar bio socialLinks friends recommendations"
@@ -110,6 +116,14 @@ export const sendFriendRequest = async (req: Request, res: Response) => {
     if (incoming) {
       return res.status(400).json({ message: "This user already sent you a request" });
     }
+
+    // Re-requests after a rejection replace the old entries instead of piling up
+    toUser.friendRequests = toUser.friendRequests.filter(
+      (r) => !(r.from.toString() === String(fromId) && r.status !== "pending"),
+    ) as any;
+    fromUser.sentRequests = fromUser.sentRequests.filter(
+      (r) => !(r.to.toString() === String(toId) && r.status !== "pending"),
+    ) as any;
 
     // Add to receiver's requests
     toUser.friendRequests.push({
@@ -203,6 +217,9 @@ export const removeFriend = async (req: Request, res: Response) => {
   try {
     const { friendId } = req.params;
     const userId = (req as any).id;
+    if (!mongoose.isValidObjectId(friendId)) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
 
     const user = await UserModel.findById(userId);
     const friend = await UserModel.findById(friendId);
@@ -269,10 +286,21 @@ export const updateProfile = async (req: Request, res: Response) => {
     const userId = (req as any).id;
     const { bio, socialLinks, name, publicKey } = req.body;
 
+    if (
+      (name !== undefined && (!str(name, 50) || !name.trim())) ||
+      (bio !== undefined && !str(bio, 500)) ||
+      (publicKey !== undefined && !str(publicKey, 4000)) ||
+      (socialLinks !== undefined &&
+        (typeof socialLinks !== "object" || socialLinks === null ||
+          Object.entries(socialLinks).some(([k, v]) => !(SOCIAL_KEYS as readonly string[]).includes(k) || !str(v, 100))))
+    ) {
+      return res.status(400).json({ message: "Invalid profile data" });
+    }
+
     const user = await UserModel.findById(userId);
     if (!user) return res.status(404).json({ message: "User not found" });
 
-    if (name) user.name = name;
+    if (name) user.name = name.trim();
     if (bio !== undefined) user.bio = bio;
     if (socialLinks) {
       user.socialLinks = {
@@ -309,6 +337,9 @@ export const sendMessage = async (req: Request, res: Response) => {
     }
     if (!mongoose.isValidObjectId(toId)) {
       return res.status(400).json({ message: "Invalid user id" });
+    }
+    if ([encryptedKey, iv, senderEncryptedKey].some((v) => v !== undefined && !str(v, 4000))) {
+      return res.status(400).json({ message: "Invalid encryption data" });
     }
     const sender = await UserModel.findById(fromId).select("friends");
     if (!sender || !sender.friends.some((f) => f.toString() === String(toId))) {
@@ -351,14 +382,17 @@ export const getMessages = async (req: Request, res: Response) => {
       { $set: { read: true } }
     );
 
-    const messages = await MessageModel.find({
+    // latest 500 only: a long chat must not load whole in one request
+    const latest = await MessageModel.find({
       $or: [
         { from: userId, to: friendId },
         { from: friendId, to: userId },
       ],
-    }).sort({ createdAt: 1 });
+    })
+      .sort({ createdAt: -1 })
+      .limit(500);
 
-    res.json(messages);
+    res.json(latest.reverse());
   } catch (error) {
     res.status(500).json({ message: "Error getting messages" });
   }
@@ -374,7 +408,9 @@ export const recommendMedia = async (req: Request, res: Response) => {
       !mongoose.isValidObjectId(toId) ||
       typeof mediaId !== "string" ||
       !mediaId ||
-      !["movie", "series"].includes(mediaType)
+      mediaId.length > 32 ||
+      !["movie", "series"].includes(mediaType) ||
+      [mediaTitle, mediaPoster, message].some((v) => v !== undefined && v !== null && !str(v, 500))
     ) {
       return res.status(400).json({ message: "Invalid recommendation" });
     }
@@ -385,6 +421,8 @@ export const recommendMedia = async (req: Request, res: Response) => {
       return res.status(403).json({ message: "You can only recommend to friends" });
     }
 
+    // keep the 200 newest: a spammer cannot grow the user document forever
+    if (toUser.recommendations.length >= 200) toUser.recommendations.splice(0, toUser.recommendations.length - 199);
     toUser.recommendations.push({
       from: fromId,
       mediaId,
@@ -428,6 +466,9 @@ export const markNotificationsAsRead = async (req: Request, res: Response) => {
 export const getPublicKey = async (req: Request, res: Response) => {
   try {
     const { friendId } = req.params;
+    if (!mongoose.isValidObjectId(friendId)) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
     const friend = await UserModel.findById(friendId).select("publicKey");
     if (!friend) return res.status(404).json({ message: "User not found" });
     res.json({ publicKey: friend.publicKey });
@@ -440,6 +481,9 @@ export const deleteChat = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).id;
     const { friendId } = req.params;
+    if (!mongoose.isValidObjectId(friendId)) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
 
     await MessageModel.deleteMany({
       $or: [

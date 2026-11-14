@@ -203,7 +203,7 @@ export default function MovieDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-24 lg:pb-0">
       {/* Controles de navegación */}
       <div className="absolute top-6 right-4 z-50 flex items-center gap-2">
         {/* Avatar/menú usuario */}

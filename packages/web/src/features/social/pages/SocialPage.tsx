@@ -189,7 +189,7 @@ export default function SocialPage() {
           >
             <div className="bg-primary/10 p-2 rounded-xl group-hover:scale-110 transition-transform duration-300">
               <img
-                src="pelicula-de-video.png"
+                src="/pelicula-de-video.png"
                 alt="CineMate"
                 className="w-6 h-6"
               />
@@ -215,7 +215,7 @@ export default function SocialPage() {
         </div>
       </nav>
 
-      <main className="container mx-auto px-4 pt-28 pb-32 sm:pb-20">
+      <main className="container mx-auto px-4 pt-28 pb-28 lg:pb-8">
         <div className="max-w-5xl mx-auto space-y-8">
           <Tabs defaultValue="friends" className="w-full">
             <div className="flex overflow-x-auto pb-2 mb-8 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0">
@@ -914,7 +914,7 @@ export default function SocialPage() {
 
       {/* Chat Dialog */}
       <Dialog open={!!activeChat} onOpenChange={() => setActiveChat(null)}>
-        <DialogContent className="sm:max-w-[450px] h-[600px] p-0 flex flex-col rounded-3xl overflow-hidden">
+        <DialogContent className="sm:max-w-[450px] h-[min(600px,88dvh)] max-w-[calc(100vw-1rem)] p-0 flex flex-col rounded-3xl overflow-hidden">
           <DialogHeader className="p-4 border-b bg-primary/5 flex flex-row items-center justify-between gap-3 space-y-0">
             <div className="flex items-center gap-3">
               <Avatar className="h-10 w-10 border border-primary/20">

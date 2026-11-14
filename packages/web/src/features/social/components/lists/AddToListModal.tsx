@@ -87,7 +87,7 @@ export const AddToListModal: React.FC<AddToListModalProps> = ({
             : l,
         ),
       );
-    } catch (error) {
+    } catch {
       toast.error("Error al añadir a la lista");
     } finally {
       setAddingToListId(null);

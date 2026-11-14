@@ -42,7 +42,7 @@ export function Hamburger(props: HamburgerProps) {
             <Button
               variant="outline"
               size="sm"
-              className="lg:hidden bg-transparent hover:bg-accent/50"
+              className="lg:hidden bg-transparent hover:bg-accent/50 h-10 w-10 p-0"
               aria-label="Abrir menú móvil"
             >
               <Menu className="w-4 h-4" />

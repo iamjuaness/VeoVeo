@@ -1,4 +1,4 @@
-import {
+﻿import {
   Activity,
   ArrowLeft,
   Award,
@@ -935,7 +935,7 @@ export default function StatsPage() {
             </p>
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
               {/* Calendar Heatmap */}
-              <Card className="py-4 rounded-lg shadow bg-card flex flex-col col-span-1 sm:col-span-2 lg:col-span-3">
+              <Card className="py-4 rounded-lg shadow bg-card flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
                 <CardHeader>
                   <CardTitle className="flex gap-2 items-center">
                     <Activity className="h-4 w-4" />
@@ -1576,7 +1576,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Afinidad por Género (Top 3) */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow col-span-1 sm:col-span-2 lg:col-span-1">
+            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow col-span-1">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <Award className="h-4 w-4 text-muted-foreground" />
@@ -1740,7 +1740,7 @@ export default function StatsPage() {
               </CardContent>
             </Card>
             {/* Récords Personales */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2">
+            {stats.watchedMovies > 0 && <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Award className="h-4 w-4" />
@@ -1856,7 +1856,7 @@ export default function StatsPage() {
                   </div>
                 </div>
               </CardContent>
-            </Card>
+            </Card>}
           </div>
         </section>
         {/* Segunda sección - Gráficos avanzados */}
@@ -2149,7 +2149,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Evolución de visualizaciones y rating */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 sm:col-span-2 lg:col-span-3">
+            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <BarChart3 className="h-4 w-4" />
@@ -2209,7 +2209,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Evolución del rating */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 sm:col-span-2 lg:col-span-3">
+            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Star className="h-4 w-4" />
@@ -2273,7 +2273,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Evolución del Rating por Duración */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 sm:col-span-2 lg:col-span-3">
+            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Activity className="h-4 w-4" />

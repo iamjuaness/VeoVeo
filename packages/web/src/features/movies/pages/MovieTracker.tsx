@@ -465,7 +465,7 @@ export default function MovieTracker() {
         <header className="border-b bg-card">
           <div className="container mx-auto px-4 py-6">
             <div className="gap-6 mb-6">
-              <div className="gap-2 mt-16">
+              <div className="gap-2">
                 {loading && movies.length === 0 ? (
                   <SliderSkeleton />
                 ) : (
@@ -518,7 +518,7 @@ export default function MovieTracker() {
         {/* Grid de películas */}
         <main className="container mx-auto px-4 py-6 sm:py-8 pb-28 lg:pb-8">
           {/* Selector de género y filtros mejorados */}
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8 sticky top-[72px] z-30 bg-background/80 backdrop-blur-md p-4 rounded-xl border shadow-sm transition-all duration-300">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 lg:mb-8 lg:sticky lg:top-[72px] z-30 bg-background/80 backdrop-blur-md p-4 rounded-xl border shadow-sm transition-all duration-300">
             <div className="flex items-center gap-2">
               <LayoutGrid className="w-5 h-5 text-primary" />
               <h2 className="text-xl font-bold tracking-tight">
@@ -542,15 +542,15 @@ export default function MovieTracker() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
               {/* Género */}
-              <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-[160px]">
+              <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-0 sm:min-w-[160px]">
                 <Filter className="w-4 h-4 text-muted-foreground ml-2 shrink-0" />
                 <Select
                   value={selectedGenres[filterStatus]}
                   onValueChange={handleGenreChange}
                 >
-                  <SelectTrigger className="w-full min-w-[120px] border-0 bg-transparent focus:ring-0 h-8 text-sm font-medium">
+                  <SelectTrigger className="w-full min-w-0 border-0 bg-transparent focus:ring-0 h-8 text-sm font-medium">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -564,13 +564,13 @@ export default function MovieTracker() {
               </div>
 
               {/* Rating */}
-              <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-[140px]">
+              <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-0 sm:min-w-[140px]">
                 <Star className="w-4 h-4 text-yellow-500 ml-2 shrink-0" />
                 <Select
                   value={String(selectedRatings[filterStatus])}
                   onValueChange={handleRatingChange}
                 >
-                  <SelectTrigger className="w-full min-w-[100px] border-0 bg-transparent focus:ring-0 h-8 text-sm font-medium whitespace-nowrap">
+                  <SelectTrigger className="w-full min-w-0 border-0 bg-transparent focus:ring-0 h-8 text-sm font-medium whitespace-nowrap">
                     <SelectValue placeholder="All" />
                   </SelectTrigger>
                   <SelectContent>
@@ -585,7 +585,7 @@ export default function MovieTracker() {
               </div>
 
               {filterStatus === "watched" && (
-                <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-[160px]">
+                <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-0 sm:min-w-[160px] col-span-2 sm:col-span-1">
                   <ArrowUpDown className="w-4 h-4 text-primary ml-2 shrink-0" />
                   <Select
                     value={watchedOrder}
@@ -593,7 +593,7 @@ export default function MovieTracker() {
                       setWatchedOrder(value as "asc" | "desc")
                     }
                   >
-                    <SelectTrigger className="w-full min-w-[120px] border-0 bg-transparent focus:ring-0 h-8 text-sm font-medium whitespace-nowrap">
+                    <SelectTrigger className="w-full min-w-0 border-0 bg-transparent focus:ring-0 h-8 text-sm font-medium whitespace-nowrap">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

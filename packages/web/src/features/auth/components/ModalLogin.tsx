@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  DialogTitle,
   DialogTrigger,
 } from "../../../shared/components/ui/dialog";
 import {
@@ -66,7 +67,11 @@ export function ModalLogin({
         setError(result.message || "Error al iniciar sesión");
       }
     } catch (error: any) {
-      setError(error?.message || "Error al iniciar sesión, intenta de nuevo.");
+      setError(
+        !error?.message || error.message === "Failed to fetch"
+          ? "No se pudo conectar con el servidor. Intenta de nuevo."
+          : error.message
+      );
     } finally {
       setIsLoading(false);
     }
@@ -86,7 +91,8 @@ export function ModalLogin({
       </DialogTrigger>
 
       {/* FIX: Posicionamiento responsive correcto */}
-      <DialogContent className="w-[calc(100%-2rem)] max-w-md p-0 overflow-hidden shadow-2xl border-border/50 max-h-[90vh] sm:max-h-[85vh] fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] mx-auto">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md p-0 overflow-hidden shadow-2xl border-border/50 max-h-[90dvh] overflow-y-auto sm:max-h-[85dvh] fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] mx-auto">
+        <DialogTitle className="sr-only">Iniciar sesión</DialogTitle>
         {/* Header gradient */}
         <div className="relative h-28 bg-linear-to-br from-primary via-primary/90 to-accent overflow-hidden">
           <div className="absolute inset-0 bg-linear-to-t from-black/30 to-transparent" />
@@ -102,7 +108,7 @@ export function ModalLogin({
         </div>
 
         {/* Form Card */}
-        <Card className="mx-6 mb-4 shadow-2xl border-card/50">
+        <Card className="mx-3 sm:mx-6 mb-4 shadow-2xl border-card/50">
           <CardHeader className="pb-4 space-y-1 mt-2">
             <CardTitle className="text-2xl font-black text-center bg-linear-to-r from-foreground to-primary bg-clip-text text-transparent">
               Inicia Sesión
@@ -112,7 +118,7 @@ export function ModalLogin({
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="p-6 pb-8 space-y-4">
+          <CardContent className="p-4 sm:p-6 pb-6 sm:pb-8 space-y-4">
             {error && (
               <div className="p-4 rounded-2xl border-2 border-destructive/20 bg-destructive/5 group">
                 <p className="text-sm font-medium text-destructive text-center">

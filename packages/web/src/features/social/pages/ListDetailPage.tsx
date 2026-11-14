@@ -174,7 +174,7 @@ export default function ListDetailPage() {
           </Button>
 
           <div className="flex flex-col md:flex-row gap-8 items-start">
-            <div className="w-full md:w-64 aspect-square rounded-3xl overflow-hidden bg-muted border shadow-2xl shrink-0 grid grid-cols-2">
+            <div className="w-40 sm:w-48 md:w-64 mx-auto md:mx-0 aspect-square rounded-3xl overflow-hidden bg-muted border shadow-2xl shrink-0 grid grid-cols-2">
               {list.items.slice(0, 4).map((item, i) => (
                 <img
                   key={i}
@@ -214,7 +214,7 @@ export default function ListDetailPage() {
                 </Badge>
               </div>
 
-              <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-none uppercase italic">
+              <h1 className="text-3xl sm:text-4xl md:text-6xl break-words font-black tracking-tight leading-none uppercase italic">
                 {list.title}
               </h1>
 

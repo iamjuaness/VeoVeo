@@ -114,14 +114,14 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
 
         <div className="p-6 space-y-6">
           {/* Sección Principal - OCULTA EN MÓVIL (ya está en BottomNav) */}
-          <div className="space-y-2 hidden lg:block">
+          <div className="space-y-2">
             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Mi Cuenta
             </h4>
 
             <Button
               variant="ghost"
-              className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all"
+              className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all max-lg:hidden"
               onClick={() => {
                 navigate("/profile");
                 setOpen(false);
@@ -138,7 +138,7 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
 
             <Button
               variant="ghost"
-              className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all"
+              className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all max-lg:hidden"
               onClick={goToStats}
             >
               <div className="flex items-center gap-3">
@@ -152,7 +152,7 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
 
             <Button
               variant="ghost"
-              className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all"
+              className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all max-lg:hidden"
               onClick={goToSocial}
             >
               <div className="flex items-center gap-3">
@@ -182,7 +182,7 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
           <Separator className="bg-border/50" />
 
           {/* Sección Preferencias - OCULTA EN MÓVIL */}
-          <div className="space-y-2 hidden lg:block">
+          <div className="space-y-2">
             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Preferencias
             </h4>

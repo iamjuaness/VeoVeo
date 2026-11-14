@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../../../shared/components/ui/button";
 import { Bell, UserPlus, Film, Tv, MessageSquare } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -27,6 +28,8 @@ export function NotificationCenter() {
   const { accessToken, user } = useAuth();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
 
   const fetchNotifications = async () => {
     if (!accessToken) return;
@@ -70,8 +73,9 @@ export function NotificationCenter() {
     return () => clearInterval(interval);
   }, [accessToken]);
 
-  const handleOpenChange = async (open: boolean) => {
-    if (open && unreadCount > 0) {
+  const handleOpenChange = async (next: boolean) => {
+    setOpen(next);
+    if (next && unreadCount > 0) {
       try {
         await markNotificationsAsRead();
         setUnreadCount(0);
@@ -96,7 +100,7 @@ export function NotificationCenter() {
   if (!user) return null;
 
   return (
-    <Popover onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -116,7 +120,7 @@ export function NotificationCenter() {
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-80 p-0 overflow-hidden bg-white dark:bg-[#161b22] border border-border shadow-2xl"
+        className="w-80 max-w-[calc(100vw-1rem)] p-0 overflow-hidden bg-white dark:bg-[#161b22] border border-border shadow-2xl"
         align="end"
       >
         <div className="p-4 border-b border-border/50 bg-muted/30">
@@ -190,7 +194,7 @@ export function NotificationCenter() {
                               <div className="flex gap-2 mt-2">
                                 <Button
                                   size="sm"
-                                  className="h-7 px-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-[11px] font-bold"
+                                  className="h-9 sm:h-7 px-4 sm:px-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-[11px] font-bold"
                                   onClick={() =>
                                     handleRespond(notif._id, "accepted")
                                   }
@@ -221,8 +225,11 @@ export function NotificationCenter() {
                             <Button
                               variant="link"
                               size="sm"
-                              className="p-0 h-auto text-[11px] text-primary"
-                              onClick={() => (window.location.href = "/social")}
+                              className="p-0 h-8 text-xs text-primary"
+                              onClick={() => {
+                                setOpen(false);
+                                navigate("/social");
+                              }}
                             >
                               Ver chat
                             </Button>

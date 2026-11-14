@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import {
   Check,
   Loader2,
@@ -48,7 +48,7 @@ export function ModalRegister({ open, setOpen }: RegisterDialogProps) {
   const getPasswordStrength = (pass: string) => {
     if (!pass) return { strength: 0, label: "", color: "" };
     let strength = 0;
-    if (pass.length >= 6) strength++;
+    if (pass.length >= 8) strength++;
     if (pass.length >= 10) strength++;
     if (/[a-z]/.test(pass) && /[A-Z]/.test(pass)) strength++;
     if (/\d/.test(pass)) strength++;
@@ -88,8 +88,8 @@ export function ModalRegister({ open, setOpen }: RegisterDialogProps) {
     }
     if (!password) {
       newErrors.password = "La contraseña es obligatoria.";
-    } else if (password.length < 6) {
-      newErrors.password = "La contraseña debe tener al menos 6 caracteres.";
+    } else if (password.length < 8) {
+      newErrors.password = "La contraseña debe tener al menos 8 caracteres.";
     }
     if (password !== passwordConfirm) {
       newErrors.passwordConfirm = "Las contraseñas no coinciden.";
@@ -132,7 +132,10 @@ export function ModalRegister({ open, setOpen }: RegisterDialogProps) {
       }
     } catch (error: any) {
       setErrors({
-        submit: error?.message ?? "Error al registrarse, intenta de nuevo.",
+        submit:
+          !error?.message || error.message === "Failed to fetch"
+            ? "No se pudo conectar con el servidor. Intenta de nuevo."
+            : error.message,
       });
     } finally {
       setIsLoading(false);
@@ -152,7 +155,7 @@ export function ModalRegister({ open, setOpen }: RegisterDialogProps) {
       </DialogTrigger>
 
       {/* Mobile: bottom sheet, Desktop: centered dialog */}
-      <DialogContent className="w-[calc(100%-2rem)] max-w-[425px] sm:max-w-2xl lg:max-w-5xl p-0 gap-0 overflow-hidden fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] sm:translate-x-[-50%] sm:translate-y-[-50%] rounded-t-2xl sm:rounded-2xl max-h-[90vh] sm:max-h-[85vh] flex flex-col mx-auto">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-[425px] sm:max-w-2xl lg:max-w-5xl p-0 gap-0 overflow-hidden fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] sm:translate-x-[-50%] sm:translate-y-[-50%] rounded-t-2xl sm:rounded-2xl max-h-[90dvh] sm:max-h-[85dvh] flex flex-col mx-auto">
         {/* Header - Gradient */}
         <div className="relative h-20 sm:h-24 lg:h-28 bg-linear-to-br from-primary via-primary/90 to-accent flex items-center justify-center shrink-0">
           <div className="absolute inset-0 bg-black/20" />
@@ -257,7 +260,7 @@ export function ModalRegister({ open, setOpen }: RegisterDialogProps) {
                     <Input
                       id="register-password"
                       type="password"
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="Mínimo 8 caracteres"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="pl-9 sm:pl-10 h-10 sm:h-11 text-sm sm:text-base rounded-lg border focus-visible:ring-1 focus-visible:ring-primary"

@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from "react";
+﻿import { useState, useEffect, useContext } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Button } from "../../../shared/components/ui/button";
 import {
@@ -39,6 +39,7 @@ import { ModalRegister } from "../../auth/components/ModalRegister";
 import { Hamburger } from "../../../shared/components/layout/Hamburguer";
 import { UserMenu } from "../../auth/components/UserMenu";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
+import { ShareButton } from "../../../shared/components/common/ShareButton";
 import { RecommendModal } from "../../social/components/RecommendModal";
 import { useSocial } from "../../social/context/SocialContext";
 import { DetailSkeleton } from "../../../shared/components/ui/DetailSkeleton";
@@ -79,6 +80,10 @@ export default function SeriesDetailPage() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [isRecommendModalOpen, setIsRecommendModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (series?.primaryTitle) document.title = `${series.primaryTitle} · CineMate`;
+  }, [series?.primaryTitle]);
   const [isAddToListModalOpen, setIsAddToListModalOpen] = useState(false);
   const { friends } = useSocial();
 
@@ -245,7 +250,7 @@ export default function SeriesDetailPage() {
       </div>
 
       {/* Hero Section */}
-      <div className="relative h-[500px] md:h-[600px] lg:h-[700px] overflow-hidden">
+      <div className="relative min-h-[460px] md:min-h-0 md:h-[600px] lg:h-[700px] overflow-hidden flex flex-col justify-end md:block">
         {/* Backdrop Image */}
         <div className="absolute inset-0">
           <img
@@ -272,7 +277,7 @@ export default function SeriesDetailPage() {
         </div>
 
         {/* Series Info Overlay */}
-        <div className="absolute bottom-0 left-0 right-0 p-6 md:p-10 lg:p-12 z-10">
+        <div className="relative md:absolute bottom-0 left-0 right-0 px-4 pb-6 pt-24 sm:p-6 md:p-10 lg:p-12 z-10">
           <div className="container mx-auto">
             <div className="flex flex-col md:flex-row gap-8 items-end">
               {/* Poster */}
@@ -290,9 +295,9 @@ export default function SeriesDetailPage() {
               </div>
 
               {/* Info */}
-              <div className="flex-1 text-white">
+              <div className="flex-1 text-white text-left">
                 {/* Badges */}
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-4 pt-10 sm:pt-0">
+                <div className="flex flex-wrap items-center justify-start gap-2 mb-3 sm:mb-4">
                   <Badge className="bg-yellow-500/90 hover:bg-yellow-600 text-black font-bold flex items-center gap-1 px-3 py-1.5 text-base backdrop-blur-sm">
                     <Star className="w-5 h-5 fill-current" />
                     {series.rating.aggregateRating.toFixed(1)}
@@ -338,7 +343,7 @@ export default function SeriesDetailPage() {
                   )}
                 </div>
 
-                <h1 className="text-3xl md:text-5xl lg:text-6xl font-extrabold mb-3 max-w-3xl leading-tight drop-shadow-2xl">
+                <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-extrabold mb-3 max-w-3xl leading-tight drop-shadow-2xl">
                   {series.primaryTitle}
                 </h1>
 
@@ -348,12 +353,12 @@ export default function SeriesDetailPage() {
                   </p>
                 )}
 
-                <p className="text-base md:text-lg mb-8 text-white/90 max-w-3xl leading-relaxed drop-shadow-lg">
+                <p className="text-sm sm:text-base md:text-lg mb-5 sm:mb-8 text-white/90 max-w-3xl leading-relaxed drop-shadow-lg">
                   {series.plot}
                 </p>
 
                 {/* Action Buttons */}
-                <div className="flex flex-wrap gap-4">
+                <div className="flex flex-wrap gap-2 sm:gap-4">
                   {/* Mark as Watched / Rewatch */}
                   <Button
                     variant="default"
@@ -440,7 +445,7 @@ export default function SeriesDetailPage() {
                       size="lg"
                       onClick={() => setIsRecommendModalOpen(true)}
                       disabled={friends.length === 0}
-                      className="gap-2 bg-primary/10 border-primary/20 text-primary hover:bg-primary hover:text-white transition-all shadow-xl font-bold"
+                      className="gap-2 bg-primary/30 border-primary/50 text-white hover:bg-primary hover:text-white transition-all shadow-xl font-bold disabled:opacity-60"
                     >
                       <Star className="w-5 h-5" />
                       Recomendar
@@ -458,6 +463,8 @@ export default function SeriesDetailPage() {
                       Listas
                     </Button>
                   )}
+
+                  <ShareButton title={series.primaryTitle} />
                 </div>
               </div>
             </div>

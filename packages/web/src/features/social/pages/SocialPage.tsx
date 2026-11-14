@@ -44,7 +44,7 @@ import {
   ShieldCheck,
   Eraser,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { UserMenu } from "../../auth/components/UserMenu";
 import { Theme } from "../../../shared/components/layout/Theme";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
@@ -79,6 +79,7 @@ export default function SocialPage() {
   } = useSocial();
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
@@ -170,6 +171,17 @@ export default function SocialPage() {
     setActiveChat(friend);
     getMessages(friend._id || friend.id);
   };
+
+  // Profile "Mensaje" button navigates here with the friend id
+  useEffect(() => {
+    const target = (location.state as any)?.chatWith;
+    if (!target) return;
+    const friend = friends.find((f) => f && (f._id === target || f.id === target));
+    if (friend) {
+      openChat(friend);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [friends, location.state]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -444,8 +456,8 @@ export default function SocialPage() {
                               }
                               className="flex items-center justify-between p-4 rounded-2xl border border-primary/5 bg-background/40 backdrop-blur-md hover:border-primary/40 transition-all hover:bg-background/60 group cursor-pointer"
                             >
-                              <div className="flex items-center gap-4">
-                                <Avatar className="h-12 w-12 border-2 border-primary/10">
+                              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                <Avatar className="h-12 w-12 shrink-0 border-2 border-primary/10">
                                   <AvatarImage
                                     src={
                                       predefinedAvatars.find(
@@ -460,8 +472,8 @@ export default function SocialPage() {
                                   </AvatarFallback>
                                 </Avatar>
 
-                                <div>
-                                  <p className="font-bold text-sm sm:text-base">
+                                <div className="min-w-0">
+                                  <p className="font-bold text-sm sm:text-base truncate">
                                     {result.name}
                                   </p>
                                   <p className="text-xs text-muted-foreground">
@@ -469,7 +481,7 @@ export default function SocialPage() {
                                   </p>
                                 </div>
                               </div>
-                              <div className="shrink-0">
+                              <div className="shrink-0 ml-2">
                                 {status === "friends" ? (
                                   <div className="flex items-center gap-1.5 text-primary text-xs font-black uppercase tracking-tighter bg-primary/10 px-3 py-1.5 rounded-full">
                                     <CheckCircle2 className="w-3.5 h-3.5" />{" "}
@@ -489,7 +501,10 @@ export default function SocialPage() {
                                     variant="outline"
                                     size="sm"
                                     className="rounded-full h-9 px-4"
-                                    onClick={() => navigate("/social")}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      navigate("/social");
+                                    }}
                                   >
                                     REVISAR
                                   </Button>
@@ -497,9 +512,10 @@ export default function SocialPage() {
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    onClick={() =>
-                                      sendRequest(result._id || result.id)
-                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      sendRequest(result._id || result.id);
+                                    }}
                                     className="rounded-full h-9 px-4 font-bold border-primary/20 hover:bg-primary hover:text-primary-foreground transition-all"
                                   >
                                     AÑADIR
@@ -731,14 +747,14 @@ export default function SocialPage() {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex-1 py-1">
+                              <div className="flex-1 min-w-0 py-1">
                                 <div className="flex items-center gap-2 mb-1">
                                   <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[9px] font-black text-primary uppercase tracking-wider">
                                     {rec.mediaType}
                                   </span>
                                 </div>
                                 <h4
-                                  className="font-black text-lg leading-tight mb-2 truncate cursor-pointer hover:text-primary transition-colors"
+                                  className="font-black text-lg leading-tight mb-2 line-clamp-2 [overflow-wrap:anywhere] cursor-pointer hover:text-primary transition-colors"
                                   onClick={() =>
                                     navigate(`/${rec.mediaType}/${rec.mediaId}`)
                                   }
@@ -746,21 +762,21 @@ export default function SocialPage() {
                                   {rec.mediaTitle || `ID: ${rec.mediaId}`}
                                 </h4>
                                 {rec.message && (
-                                  <div className="p-3 bg-muted/30 rounded-xl border-l-4 border-primary/20 italic text-sm">
+                                  <div className="p-3 bg-muted/30 rounded-xl border-l-4 border-primary/20 italic text-sm [overflow-wrap:anywhere] line-clamp-4">
                                     "{rec.message}"
                                   </div>
                                 )}
                               </div>
                             </div>
                             <div className="border-t border-primary/5 pt-4 flex items-center justify-between">
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-2">
+                              <div className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-2">
                                 <div className="w-1.5 h-1.5 rounded-full bg-primary/30" />
                                 {new Date(rec.createdAt).toLocaleDateString()}
-                              </p>
+                              </div>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 rounded-lg text-xs font-bold hover:bg-primary/5"
+                                className="h-10 sm:h-8 rounded-lg text-xs font-bold hover:bg-primary/5"
                                 onClick={() =>
                                   navigate(`/${rec.mediaType}/${rec.mediaId}`)
                                 }
@@ -915,23 +931,23 @@ export default function SocialPage() {
       {/* Chat Dialog */}
       <Dialog open={!!activeChat} onOpenChange={() => setActiveChat(null)}>
         <DialogContent className="sm:max-w-[450px] h-[min(600px,88dvh)] max-w-[calc(100vw-1rem)] p-0 flex flex-col rounded-3xl overflow-hidden">
-          <DialogHeader className="p-4 border-b bg-primary/5 flex flex-row items-center justify-between gap-3 space-y-0">
-            <div className="flex items-center gap-3">
-              <Avatar className="h-10 w-10 border border-primary/20">
+          <DialogHeader className="p-4 border-b bg-primary/5 flex flex-row items-center justify-between gap-3 space-y-0 pr-14">
+            <div className="flex items-center gap-3 min-w-0">
+              <Avatar className="h-10 w-10 shrink-0 border border-primary/20">
                 <AvatarImage src={activeChat?.selectedAvatar} />
                 <AvatarFallback className="font-bold">
                   {activeChat?.name?.substring(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              <div className="text-left">
+              <div className="text-left min-w-0">
                 <DialogTitle className="text-lg font-black tracking-tight flex items-center gap-2">
-                  {activeChat?.name}
-                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  <span className="truncate">{activeChat?.name}</span>
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-primary" />
                 </DialogTitle>
-                <p className="text-xs font-bold text-green-500 flex items-center gap-1">
+                <div className="text-xs font-bold text-green-500 flex items-center gap-1">
                   <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
                   En línea
-                </p>
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -950,7 +966,7 @@ export default function SocialPage() {
             </div>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-background">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-4 bg-background">
             {chatMessages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center opacity-30 select-none">
                 <MessageSquare className="w-12 h-12 mb-2" />
@@ -969,7 +985,7 @@ export default function SocialPage() {
                     className={`flex ${isMe ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`max-w-[80%] p-3 rounded-2xl text-sm font-medium ${
+                      className={`max-w-[80%] p-3 rounded-2xl text-sm font-medium [overflow-wrap:anywhere] ${
                         isMe
                           ? "bg-primary text-primary-foreground rounded-tr-none shadow-md"
                           : "bg-muted rounded-tl-none border border-primary/5"

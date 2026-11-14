@@ -13,6 +13,21 @@ import {
 import { Button } from "../../../../shared/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { RatingStars } from "./RatingStars";
+import { useQuery } from "@tanstack/react-query";
+import { getMovieDetailById } from "../../../movies/services/imdb";
+import { getSeriesDetailById } from "../../../series/services/imdb";
+
+function MediaTitle({ review }: { review: Review }) {
+  const { data } = useQuery({
+    queryKey: ["review-title", review.mediaType, review.mediaId],
+    queryFn: () =>
+      review.mediaType === "movie"
+        ? getMovieDetailById(review.mediaId)
+        : getSeriesDetailById(review.mediaId),
+    staleTime: Infinity,
+  });
+  return <>{data?.primaryTitle ?? review.mediaId}</>;
+}
 
 export function UserReviewsList() {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -70,17 +85,17 @@ export function UserReviewsList() {
           key={review.mediaId}
           className="border border-primary/5 bg-background/50 backdrop-blur-sm hover:border-primary/30 transition-all rounded-2xl overflow-hidden shadow-sm"
         >
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start mb-4">
-              <div className="flex items-center gap-2">
-                <div className="bg-primary/10 p-2 rounded-lg">
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="bg-primary/10 p-2 rounded-lg shrink-0">
                   {review.mediaType === "movie" ? (
                     <Film className="w-4 h-4 text-primary" />
                   ) : (
                     <Tv className="w-4 h-4 text-primary" />
                   )}
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                       {review.mediaType === "movie" ? "Película" : "Serie"}
@@ -90,24 +105,20 @@ export function UserReviewsList() {
                       {new Date(review.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <h4 className="font-bold text-lg leading-tight">
-                    {/* Note: We don't have the title in the review object, but we can navigate to the detail page */}
-                    ID: {review.mediaId}
+                  <h4 className="font-bold text-lg leading-tight truncate">
+                    <MediaTitle review={review} />
                   </h4>
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-1">
+              <div className="shrink-0">
                 <RatingStars rating={review.rating} size={16} />
-                <span className="text-[10px] font-bold text-muted-foreground">
-                  {review.rating}/10
-                </span>
               </div>
             </div>
 
             {review.comment && (
               <div className="p-4 bg-muted/30 rounded-xl mb-4 relative">
                 <MessageSquare className="absolute -top-2 -left-2 w-4 h-4 text-primary opacity-20" />
-                <p className="text-sm italic text-muted-foreground line-clamp-3">
+                <p className="text-sm italic text-muted-foreground line-clamp-3 [overflow-wrap:anywhere]">
                   "{review.comment}"
                 </p>
               </div>

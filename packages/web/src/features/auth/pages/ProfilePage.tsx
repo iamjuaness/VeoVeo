@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { predefinedAvatars } from "../../../shared/components/common/PredefinedAvatars";
 import { ModalSettings } from "../components/ModalSettings";
+import { useSocial } from "../../social/context/SocialContext";
 
 export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
@@ -45,8 +46,21 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
 
+  const { friends, sentRequests, requests, sendRequest } = useSocial();
+  const [sending, setSending] = useState(false);
+
   const isOwnProfile =
     !id || id === currentUser?.id || id === (currentUser as any)?._id;
+
+  const relation = (() => {
+    if (!id) return "none";
+    if (friends.some((f) => f && (f._id === id || f.id === id))) return "friends";
+    const matches = (r: any, k: "to" | "from") =>
+      (r?.[k]?._id || r?.[k]) === id && r.status === "pending";
+    if (sentRequests.some((r) => matches(r, "to"))) return "sent";
+    if (requests.some((r) => matches(r, "from"))) return "received";
+    return "none";
+  })();
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -235,13 +249,33 @@ export default function ProfilePage() {
               <div className="grid grid-cols-2 gap-2">
                 {!isOwnProfile ? (
                   <>
-                    <Button className="rounded-xl font-bold gap-2">
+                    <Button
+                      className="rounded-xl font-bold gap-2 h-11"
+                      disabled={sending || relation === "friends" || relation === "sent"}
+                      onClick={async () => {
+                        if (relation === "received") return navigate("/social");
+                        setSending(true);
+                        try {
+                          await sendRequest(id!);
+                        } finally {
+                          setSending(false);
+                        }
+                      }}
+                    >
                       <UserPlus className="w-4 h-4" />
-                      Seguir
+                      {relation === "friends"
+                        ? "Amigos"
+                        : relation === "sent"
+                        ? "Pendiente"
+                        : relation === "received"
+                        ? "Responder"
+                        : "Añadir"}
                     </Button>
                     <Button
                       variant="outline"
-                      className="rounded-xl font-bold gap-2"
+                      className="rounded-xl font-bold gap-2 h-11"
+                      disabled={relation !== "friends"}
+                      onClick={() => navigate("/social", { state: { chatWith: id } })}
                     >
                       <MessageSquare className="w-4 h-4" />
                       Mensaje

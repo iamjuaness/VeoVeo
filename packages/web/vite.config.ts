@@ -1,4 +1,4 @@
-import path from "path";
+﻿import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -14,8 +14,8 @@ export default defineConfig({
       workbox: { cleanupOutdatedCaches: true, skipWaiting: true, clientsClaim: true, navigateFallbackDenylist: [/^\/api\//, /^\/assets\//] },
       includeAssets: ["favicon.ico", "apple-touch-icon.png", "masked-icon.svg"],
       manifest: {
-        name: "VeoVeo",
-        short_name: "VeoVeo",
+        name: "CineMate",
+        short_name: "CineMate",
         description: "Tu red social de cine y series",
         theme_color: "#0ea5e9",
         icons: [

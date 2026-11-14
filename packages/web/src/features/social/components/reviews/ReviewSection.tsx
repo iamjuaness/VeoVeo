@@ -177,7 +177,7 @@ export function ReviewSection({ mediaId, mediaType }: ReviewSectionProps) {
             </div>
 
             {comment ? (
-              <div className="bg-primary/5 p-4 rounded-xl border border-primary/10 italic text-foreground/90">
+              <div className="bg-primary/5 p-4 rounded-xl border border-primary/10 italic text-foreground/90 [overflow-wrap:anywhere]">
                 "{comment}"
               </div>
             ) : (

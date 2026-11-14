@@ -12,7 +12,8 @@ import {
 } from "../../../shared/components/ui/avatar";
 import { Label } from "../../../shared/components/ui/label";
 import { User as UserIcon, Bell, Shield, Palette, Check } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useContext } from "react";
+import { ThemeContext } from "../../../core/providers/ThemeContext";
 import { Button } from "../../../shared/components/ui/button";
 import { Input } from "../../../shared/components/ui/input";
 import {
@@ -58,6 +59,7 @@ export function ModalSettings({
     showActivity: true,
     dataAnalytics: true,
   });
+  const { isDarkMode, toggleTheme } = useContext(ThemeContext);
   const [appearance, setAppearance] = useState({
     theme: (document.documentElement.classList.contains("dark")
       ? "dark"
@@ -115,15 +117,12 @@ export function ModalSettings({
       const updated = await updateUserSettings({
         notificationPreferences: notifications,
         privacyPreferences: privacy,
-        appearancePreferences: appearance,
+        appearancePreferences: {
+          ...appearance,
+          theme: isDarkMode ? "dark" : "light",
+        },
       });
       setUser(updated);
-      // Theme reflects immediately
-      if (appearance.theme === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
     } catch (error) {
       console.error("Error saving settings:", error);
     } finally {
@@ -397,13 +396,8 @@ export function ModalSettings({
                   </p>
                 </div>
                 <Switch
-                  checked={appearance.theme === "dark"}
-                  onCheckedChange={(v) =>
-                    setAppearance({
-                      ...appearance,
-                      theme: v ? "dark" : "light",
-                    })
-                  }
+                  checked={isDarkMode}
+                  onCheckedChange={toggleTheme}
                 />
               </div>
               <div className="space-y-2">

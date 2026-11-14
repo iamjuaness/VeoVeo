@@ -60,6 +60,8 @@ export const MovieCard = memo(function MovieCard({
               : "/placeholder.svg"
           }
           alt={movie.title}
+          loading="lazy"
+          decoding="async"
           onLoad={() => setIsLoaded(true)}
           className={`object-cover w-full h-full transition-all duration-700 group-hover:scale-105 ${
             isLoaded ? "opacity-100" : "opacity-0"

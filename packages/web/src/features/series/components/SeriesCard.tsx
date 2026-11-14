@@ -68,6 +68,8 @@ export const SeriesCard = memo(function SeriesCard({
               : "/placeholder.svg"
           }
           alt={series.title}
+          loading="lazy"
+          decoding="async"
           onLoad={() => setIsLoaded(true)}
           className={`object-cover w-full h-full transition-all duration-700 group-hover:scale-105 ${
             isLoaded ? "opacity-100" : "opacity-0"

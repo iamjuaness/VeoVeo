@@ -1,11 +1,9 @@
-import { IdCard } from "lucide-react";
 import MediaCacheModel, { IMediaCache } from "./media.model.js";
-
-const API_URL = "https://api.tiffara.com/";
+import { tiffaraGet, TTL } from "../../core/http/tiffara.js";
 
 /**
  * Ensures a single media item is in the cache.
- * If not found, fetches from IMDb API and saves to DB.
+ * If not found, fetches from api.tiffara.com and saves to DB.
  * This is called on-demand as movies/series are accessed.
  */
 export async function ensureMediaInCache(
@@ -17,45 +15,37 @@ export async function ensureMediaInCache(
   const cached = await MediaCacheModel.findOne({ id });
   if (cached) return cached;
 
-  // If not in cache, fetch from IMDb
   try {
-    const url = `${API_URL}titles/${encodeURIComponent(id)}`;
-    const res = await fetch(url, {
-      method: "GET",
-      headers: { "Content-Type": "application/json" },
-    });
+    const data = await tiffaraGet(`/titles/${encodeURIComponent(id)}`, TTL.title);
+    if (!data) return null;
 
-    if (!res.ok) {
-      console.error(
-        `Error fetching from IMDb API for ID ${id}: ${res.statusText}`,
-      );
-      return null;
-    }
-
-    const data = await res.json();
-
-    // Create new cache entry
-    const newMedia = new MediaCacheModel({
-      id: data.id,
-      type: data.type,
-      title: data.primaryTitle || data.originalTitle || "Unknown Title",
-      year: data.startYear || 0,
-      endYear: data.endYear,
-      genres: data.genres || [],
-      rating: data.rating?.aggregateRating || 0,
-      description: data.plot || "",
-      poster: data.primaryImage?.url || "",
-      backdrop: data.primaryImage?.url || "",
-      lastUpdated: new Date(),
-    });
-
-    await newMedia.save();
-    return newMedia;
+    // upsert: two concurrent requests for the same title must not hit the unique index
+    return await MediaCacheModel.findOneAndUpdate(
+      { id: data.id },
+      {
+        $setOnInsert: {
+          id: data.id,
+          type: data.type,
+          title: data.primaryTitle || data.originalTitle || "Unknown Title",
+          year: data.startYear || 0,
+          endYear: data.endYear,
+          genres: data.genres || [],
+          rating: data.rating?.aggregateRating || 0,
+          description: data.plot || "",
+          poster: data.primaryImage?.url || "",
+          backdrop: data.primaryImage?.url || "",
+          duration: data.runtimeSeconds || 0,
+          lastUpdated: new Date(),
+        },
+      },
+      { upsert: true, new: true },
+    );
   } catch (error) {
     console.error(`Exception while fetching/caching media ${id}:`, error);
     return null;
   }
 }
+
 
 /**
  * Enriches a list of items with metadata STRICTLY from the database.

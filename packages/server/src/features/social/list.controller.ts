@@ -3,10 +3,21 @@ import CustomListModel from "./list.model.js";
 import UserModel from "../users/user.model.js";
 import crypto from "node:crypto";
 
+// shareToken is a secret: only the owner receives it
+const present = (list: any, isOwner: boolean) => {
+  const obj = list.toObject ? list.toObject() : { ...list };
+  if (!isOwner) delete obj.shareToken;
+  return obj;
+};
+
 export const createList = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).id;
     const { title, description, items, isPublic } = req.body;
+
+    if (typeof title !== "string" || !title.trim()) {
+      return res.status(400).json({ message: "Title is required" });
+    }
 
     const user = await UserModel.findById(userId);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -23,7 +34,7 @@ export const createList = async (req: Request, res: Response) => {
     });
 
     await newList.save();
-    res.status(201).json(newList);
+    res.status(201).json(present(newList, true));
   } catch (error) {
     console.error("Error in createList:", error);
     res.status(500).json({ message: "Error creating list" });
@@ -34,7 +45,7 @@ export const getMyLists = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).id;
     const lists = await CustomListModel.find({ userId }).sort({ updatedAt: -1 });
-    res.json(lists);
+    res.json(lists.map((l) => present(l, true)));
   } catch (error) {
     console.error("Error in getMyLists:", error);
     res.status(500).json({ message: "Error fetching your lists" });
@@ -46,7 +57,7 @@ export const getPublicLists = async (req: Request, res: Response) => {
     const lists = await CustomListModel.find({ isPublic: true })
       .sort({ createdAt: -1 })
       .limit(20);
-    res.json(lists);
+    res.json(lists.map((l) => present(l, false)));
   } catch (error) {
     console.error("Error in getPublicLists:", error);
     res.status(500).json({ message: "Error fetching public lists" });
@@ -70,7 +81,7 @@ export const getListById = async (req: Request, res: Response) => {
       return res.status(403).json({ message: "Private list" });
     }
 
-    res.json(list);
+    res.json(present(list, isOwner));
   } catch (error) {
     console.error("Error in getListById:", error);
     res.status(500).json({ message: "Error fetching list" });
@@ -118,9 +129,11 @@ export const updateList = async (req: Request, res: Response) => {
     if (description !== undefined) list.description = description;
     if (items) list.items = items;
     if (isPublic !== undefined) list.isPublic = isPublic;
+    // Going private invalidates shared links
+    if (isPublic === false) list.shareToken = undefined;
 
     await list.save();
-    res.json(list);
+    res.json(present(list, true));
   } catch (error) {
     console.error("Error in updateList:", error);
     res.status(500).json({ message: "Error updating list" });
@@ -154,6 +167,10 @@ export const toggleLikeList = async (req: Request, res: Response) => {
 
     const list = await CustomListModel.findById(listId);
     if (!list) return res.status(404).json({ message: "List not found" });
+
+    if (!list.isPublic && list.userId.toString() !== userId) {
+      return res.status(403).json({ message: "Private list" });
+    }
 
     const likeIndex = list.likes.indexOf(userId);
     if (likeIndex > -1) {

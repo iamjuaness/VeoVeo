@@ -21,7 +21,32 @@ export interface OptimizeOptions {
   quality?: number;
 }
 
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
 export class ImagesService {
+  /**
+   * SSRF guard: https only, no localhost / private IP literals.
+   * shortcut: hostnames resolving to private IPs (DNS rebinding) are not checked, add dns.lookup check or host allowlist if exposed publicly.
+   */
+  static isAllowedUrl(raw: string): boolean {
+    let u: URL;
+    try {
+      u = new URL(raw);
+    } catch {
+      return false;
+    }
+    if (u.protocol !== "https:") return false;
+    const h = u.hostname.toLowerCase();
+    if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".internal") || h.endsWith(".local")) return false;
+    if (h.startsWith("[") || h.includes(":")) return false; // IPv6 literals
+    const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    if (m) {
+      const [a, b] = [Number(m[1]), Number(m[2])];
+      if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return false;
+    }
+    return true;
+  }
+
   /**
    * Genera un nombre de archivo único para la caché basado en los parámetros.
    */
@@ -56,11 +81,17 @@ export class ImagesService {
     // 2. Descargar la imagen original
     let imageBuffer: Buffer;
     try {
-      const response = await fetch(options.url);
+      const response = await fetch(options.url, {
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      });
       if (!response.ok) {
         throw new Error(`Error al descargar la imagen: ${response.statusText}`);
       }
+      const declared = Number(response.headers?.get?.("content-length") ?? 0);
+      if (declared > MAX_IMAGE_BYTES) throw new Error("Imagen demasiado grande");
       const arrayBuffer = await response.arrayBuffer();
+      if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) throw new Error("Imagen demasiado grande");
       imageBuffer = Buffer.from(arrayBuffer);
     } catch (error) {
       console.error(`Error descargando la imagen desde ${options.url}:`, error);

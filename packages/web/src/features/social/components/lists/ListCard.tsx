@@ -83,8 +83,7 @@ export const ListCard: React.FC<ListCardProps> = ({
                   <img
                     src={item.mediaPoster}
                     alt=""
-                    className="h-full w-full object-cover"
-                  />
+                    className="h-full w-full object-cover" loading="lazy" decoding="async" />
                 ) : (
                   <div className="h-full w-full flex items-center justify-center text-[8px] font-bold text-muted-foreground">
                     {item.mediaType === "movie" ? "FILM" : "TV"}

@@ -10,6 +10,9 @@ import {
 } from "./imdb-series.controller.js";
 import { ensureMediaInCache, enrichMediaList } from "../media/media.service.js";
 
+const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 32;
+const isPosInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10000;
+
 async function getEnrichedSeriesWatched(
   userId: string | undefined,
   seriesId: string
@@ -51,7 +54,7 @@ async function getEnrichedSeriesWatched(
     },
   ]);
 
-  return result[0] || null;
+  return result || null;
 }
 
 async function getEnrichedSeriesWatchLater(seriesId: string) {
@@ -80,6 +83,8 @@ async function getEnrichedSeriesWatchLater(seriesId: string) {
 export async function toggleSeriesWatchLater(req: Request, res: Response) {
   const { id } = req;
   const { seriesId } = req.body;
+
+  if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
@@ -267,6 +272,10 @@ export async function toggleEpisodeWatched(req: Request, res: Response) {
   const { id } = req;
   const { seriesId, seasonNumber, episodeNumber, force } = req.body; // force = true means ADD even if exists (increment)
 
+  if (!isId(seriesId) || !isPosInt(seasonNumber) || !isPosInt(episodeNumber)) {
+    return res.status(400).json({ message: "Invalid episode" });
+  }
+
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -279,6 +288,7 @@ export async function toggleEpisodeWatched(req: Request, res: Response) {
     // @ts-ignore
     seriesEntry = { seriesId, episodes: [] };
     user.seriesWatched.push(seriesEntry);
+    seriesEntry = user.seriesWatched[user.seriesWatched.length - 1]; // subdoc, not the plain object
   }
 
   // Check if episode already watched
@@ -356,7 +366,8 @@ async function checkSeriesCompletion(seriesId: string, seriesEntry: any) {
 
     if (needsRefresh) {
       const allEpisodes = await getAllEpisodesInternal(seriesId);
-      totalEpisodesCount = allEpisodes.length;
+      // specials (season 0 / no season) are not tracked by markAll, so they must not block completion
+      totalEpisodesCount = allEpisodes.filter((e: any) => Number(e.season) > 0).length;
 
       // Update MediaCache with new count and refresh timestamp
       await MediaCacheModel.updateOne(
@@ -373,7 +384,8 @@ async function checkSeriesCompletion(seriesId: string, seriesEntry: any) {
     // 3. Mark completion
     if (
       totalEpisodesCount! > 0 &&
-      seriesEntry.episodes.length >= totalEpisodesCount!
+      seriesEntry.episodes.filter((e: any) => e.seasonNumber > 0).length >=
+        totalEpisodesCount!
     ) {
       seriesEntry.isCompleted = true;
     } else {
@@ -390,6 +402,10 @@ export async function markSeasonWatched(req: Request, res: Response) {
   const { id } = req;
   const { seriesId, seasonNumber, episodes, increment } = req.body;
 
+  if (!isId(seriesId) || !isPosInt(seasonNumber)) {
+    return res.status(400).json({ message: "Invalid season" });
+  }
+
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -402,6 +418,7 @@ export async function markSeasonWatched(req: Request, res: Response) {
     // @ts-ignore
     seriesEntry = { seriesId, episodes: [] };
     user.seriesWatched.push(seriesEntry);
+    seriesEntry = user.seriesWatched[user.seriesWatched.length - 1]; // subdoc, not the plain object
   }
 
   const now = new Date();
@@ -487,6 +504,8 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
   const { id } = req;
   const { seriesId, increment } = req.body;
 
+  if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
+
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -502,7 +521,14 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
       Array.isArray(req.body.seasons) &&
       req.body.seasons.length > 0
     ) {
-      targetSeasons = req.body.seasons;
+      // client-provided: keep only sane numbers so a huge episodeCount cannot exhaust memory
+      targetSeasons = req.body.seasons
+        .slice(0, 100)
+        .filter((x: any) => isPosInt(x?.seasonNumber) && x.seasonNumber > 0 && isPosInt(x?.episodeCount))
+        .map((x: any) => ({
+          seasonNumber: x.seasonNumber,
+          episodeCount: Math.min(x.episodeCount, 500),
+        }));
     } else {
       const sourceSeasons = await getSeriesSeasonsInternal(seriesId);
       // Map to basic number structure
@@ -669,6 +695,10 @@ export async function toggleSeriesCompleted(req: Request, res: Response) {
   const { id } = req;
   const { seriesId, isCompleted } = req.body;
 
+  if (!isId(seriesId) || typeof isCompleted !== "boolean") {
+    return res.status(400).json({ message: "Invalid request" });
+  }
+
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -684,6 +714,7 @@ export async function toggleSeriesCompleted(req: Request, res: Response) {
       // Create empty entry if marking as completed without episodes (unlikely but safe)
       seriesEntry = { seriesId, episodes: [] };
       user.seriesWatched.push(seriesEntry);
+      seriesEntry = user.seriesWatched[user.seriesWatched.length - 1]; // subdoc, not the plain object
     } else {
       return res.json({ seriesWatched: user.seriesWatched });
     }
@@ -714,6 +745,8 @@ export async function toggleSeriesCompleted(req: Request, res: Response) {
 export async function resetSeriesWatched(req: Request, res: Response) {
   const { id } = req;
   const { seriesId } = req.body;
+
+  if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });

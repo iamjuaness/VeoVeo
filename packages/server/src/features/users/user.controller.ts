@@ -78,6 +78,8 @@ export async function getMovieInWatchLater(req: Request, res: Response) {
   }
 }
 
+const escapeRegex = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export async function searchUsers(req: Request, res: Response) {
   try {
     const { q } = req.query;
@@ -88,12 +90,12 @@ export async function searchUsers(req: Request, res: Response) {
     const users = await UserModel.find(
       {
         $or: [
-          { name: { $regex: q, $options: "i" } },
-          { email: { $regex: q, $options: "i" } },
+          { name: { $regex: escapeRegex(q.slice(0, 50)), $options: "i" } },
+          { email: q.trim().toLowerCase() },
         ],
         _id: { $ne: req.id }, // Exclude current user
       },
-      { name: 1, email: 1, selectedAvatar: 1 }
+      { name: 1, selectedAvatar: 1 }
     ).limit(10);
 
     res.json(users);
@@ -108,7 +110,9 @@ export async function getUserProfile(req: Request, res: Response) {
     const { id } = req;
     if (!id) return res.status(401).json({ message: "Unauthorized" });
 
-    const user = await UserModel.findById(id).select("-password").lean();
+    const user = await UserModel.findById(id)
+      .select("-password -refreshToken")
+      .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 
     res.json({
@@ -130,17 +134,34 @@ export async function updateUserProfile(req: Request, res: Response) {
     if (!id) return res.status(401).json({ message: "Unauthorized" });
 
     const update: any = {};
-    if (name) update.name = name;
-    if (email) update.email = email;
-    if (bio !== undefined) update.bio = bio;
-    if (selectedAvatar) update.selectedAvatar = selectedAvatar;
+    if (name) {
+      if (typeof name !== "string" || name.length > 50) {
+        return res.status(400).json({ message: "Invalid name" });
+      }
+      update.name = name.trim();
+    }
+    if (email) {
+      if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "Invalid email" });
+      }
+      const taken = await UserModel.exists({ email, _id: { $ne: id } });
+      if (taken) return res.status(409).json({ message: "Email already registered" });
+      update.email = email;
+    }
+    if (bio !== undefined) {
+      if (typeof bio !== "string" || bio.length > 500) {
+        return res.status(400).json({ message: "Invalid bio" });
+      }
+      update.bio = bio;
+    }
+    if (selectedAvatar) update.selectedAvatar = String(selectedAvatar);
 
     const user = await UserModel.findByIdAndUpdate(
       id,
       { $set: update },
       { new: true }
     )
-      .select("-password")
+      .select("-password -refreshToken")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -155,6 +176,16 @@ export async function updateUserProfile(req: Request, res: Response) {
   }
 }
 
+// Whitelist + type check, written as dotted paths so partial updates keep the other keys
+function pickSettings(input: any, spec: Record<string, "boolean" | "string">, prefix: string) {
+  const out: Record<string, any> = {};
+  if (!input || typeof input !== "object") return out;
+  for (const [key, type] of Object.entries(spec)) {
+    if (typeof input[key] === type) out[`${prefix}.${key}`] = input[key];
+  }
+  return out;
+}
+
 export async function updateUserSettings(req: Request, res: Response) {
   try {
     const { id } = req;
@@ -166,19 +197,24 @@ export async function updateUserSettings(req: Request, res: Response) {
 
     if (!id) return res.status(401).json({ message: "Unauthorized" });
 
-    const update: any = {};
-    if (notificationPreferences)
-      update.notificationPreferences = notificationPreferences;
-    if (privacyPreferences) update.privacyPreferences = privacyPreferences;
-    if (appearancePreferences)
-      update.appearancePreferences = appearancePreferences;
+    const update: any = {
+      ...pickSettings(notificationPreferences, { email: "boolean", push: "boolean", weekly: "boolean" }, "notificationPreferences"),
+      ...pickSettings(privacyPreferences, { publicProfile: "boolean", showActivity: "boolean", dataAnalytics: "boolean" }, "privacyPreferences"),
+      ...pickSettings(appearancePreferences, { theme: "string", language: "string", region: "string" }, "appearancePreferences"),
+    };
+    if (
+      update["appearancePreferences.theme"] &&
+      !["light", "dark"].includes(update["appearancePreferences.theme"])
+    ) {
+      return res.status(400).json({ message: "Invalid theme" });
+    }
 
     const user = await UserModel.findByIdAndUpdate(
       id,
       { $set: update },
       { new: true }
     )
-      .select("-password")
+      .select("-password -refreshToken")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 

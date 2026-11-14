@@ -6,10 +6,22 @@ interface RequestOptions extends RequestInit {
   headers?: Record<string, string>;
 }
 
+let refreshInFlight: Promise<string | null> | null = null;
+
 /**
- * Función interna para refrescar el token de acceso
+ * Renueva el access token. Single-flight: las llamadas concurrentes comparten
+ * la misma petición (el refresh token rota y un segundo uso del viejo fallaría).
  */
-async function refreshAccessToken() {
+export function refreshAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = doRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+async function doRefresh(): Promise<string | null> {
   const refreshToken = localStorage.getItem("refreshToken");
   if (!refreshToken) return null;
 
@@ -21,16 +33,20 @@ async function refreshAccessToken() {
     });
 
     if (!res.ok) {
-      // Si el refresh token también expiró o es inválido, limpiamos todo
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      window.dispatchEvent(new CustomEvent("auth-logout"));
+      // Solo un rechazo explícito del servidor cierra la sesión
+      if (res.status === 400 || res.status === 403) {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+        window.dispatchEvent(new CustomEvent("auth-logout"));
+      }
       return null;
     }
 
     const data = await res.json();
     localStorage.setItem("accessToken", data.accessToken);
     localStorage.setItem("refreshToken", data.refreshToken);
+    // El AuthContext mantiene su propio estado: avisarle del token nuevo
+    window.dispatchEvent(new CustomEvent("auth-token-refreshed", { detail: data }));
     return data.accessToken;
   } catch (error) {
     console.error("Error refreshing token:", error);
@@ -69,9 +85,7 @@ export async function apiClient(url: string, options: RequestOptions = {}) {
       };
       res = await fetch(url, { ...options, headers: retryHeaders });
     } else {
-      // Si el refresh falló, el usuario debe volver a loguearse
-      window.dispatchEvent(new CustomEvent("auth-logout"));
-      console.warn("Sesión expirada. Por favor, inicia sesión de nuevo.");
+      console.warn("No se pudo renovar la sesión.");
     }
   }
 

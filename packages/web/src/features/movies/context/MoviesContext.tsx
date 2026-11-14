@@ -184,7 +184,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
   // Socket.IO for real-time invalidation
   useEffect(() => {
     if (!user) return;
-    socketRef.current = io(ENDPOINT);
+    socketRef.current = io(ENDPOINT, { auth: (cb) => cb({ token: localStorage.getItem("accessToken") }) });
     socketRef.current.on("connect", () => {
       socketRef.current?.emit("join", String(user.id));
     });
@@ -194,7 +194,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
         queryKey: ["userMovieStatus", user?.id],
       });
     socketRef.current.on("movies-watched", refreshQuery);
-    socketRef.current.on("movies-reset", refreshQuery);
+    socketRef.current.on("movie-watched-updated", refreshQuery);
     socketRef.current.on("watch-later-toggled", refreshQuery);
 
     socketRef.current.on("connect_error", (err) => {
@@ -244,14 +244,16 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
       const isWatchLater = moviesWatchLaterList.some(
         (m: { id: string }) => m.id === id,
       );
-      if (isWatchLater) {
-        await toggleWatchLaterApi({ movieId: id });
-      }
-      return addOrIncrementWatched({
+      // Save as watched first: if it fails, "watch later" is untouched
+      const result = await addOrIncrementWatched({
         movieId: id,
         duration: durationData.duration,
         watchedAt: [watchedAtNew],
       });
+      if (isWatchLater) {
+        await toggleWatchLaterApi({ movieId: id });
+      }
+      return result;
     },
     onMutate: (id) => setProcessingMovies((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {

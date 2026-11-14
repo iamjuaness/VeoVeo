@@ -437,8 +437,7 @@ export function SeasonAccordion({
                           <img
                             src={episode.primaryImage.url}
                             alt={episode.title}
-                            className="w-full h-full object-cover"
-                          />
+                            className="w-full h-full object-cover" loading="lazy" decoding="async" />
                         </div>
                       )}
 

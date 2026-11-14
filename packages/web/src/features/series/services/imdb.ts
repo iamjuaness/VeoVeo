@@ -4,7 +4,8 @@ import type { Episode } from "../../../interfaces/Series";
 import { API_BASE_URL } from "../../../shared/utils/urls";
 import { apiClient } from "../../../core/api/apiClient";
 
-const API_URL = "https://api.tiffara.com/";
+import { tiffaraJson, TTL } from "../../../core/api/tiffaraClient";
+
 const SERIES_PER_PAGE = 24;
 
 export async function getSeriesByGenres(
@@ -15,46 +16,23 @@ export async function getSeriesByGenres(
   nextPageToken?: string;
   totalCount?: number;
 }> {
-  const url = `${API_URL}titles?types=TV_SERIES&types=TV_MINI_SERIES&genres=${genre}&limit=50&sortBy=SORT_BY_POPULARITY${
-    pageToken ? `&pageToken=${pageToken}` : ""
-  }`;
-
-  const res = await fetch(url, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error(`Error al obtener series por género: ${res.statusText}`);
-  }
-
-  return await res.json();
+  return tiffaraJson(
+    `titles?types=TV_SERIES&types=TV_MINI_SERIES&genres=${encodeURIComponent(genre)}&limit=50&sortBy=SORT_BY_POPULARITY${
+      pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""
+    }`,
+    TTL.list,
+  );
 }
 
 export async function getSeriesDetailById(id: string): Promise<SeriesDetail> {
-  const response = await fetch(`${API_URL}titles/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-  const data = await response.json();
+  const eid = encodeURIComponent(id);
+  const data = await tiffaraJson(`titles/${eid}`, TTL.detail);
 
   // Fetch seasons separately
   let seasons = [];
   try {
-    const seasonsResponse = await fetch(`${API_URL}titles/${id}/seasons`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    if (seasonsResponse.ok) {
-      const seasonsData = await seasonsResponse.json();
-      seasons = seasonsData.seasons || [];
-    }
+    const seasonsData = await tiffaraJson(`titles/${eid}/seasons`, TTL.detail);
+    seasons = seasonsData.seasons || [];
   } catch (err) {
     console.error("Error fetching seasons:", err);
   }
@@ -136,16 +114,12 @@ export async function getSeasonEpisodes(
   totalCount: number;
   nextPageToken?: string;
 }> {
-  const url = `${API_URL}titles/${seriesId}/episodes?season=${season}${
-    pageToken ? `&pageToken=${pageToken}` : ""
-  }`;
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-  const data = await response.json();
+  const data = await tiffaraJson(
+    `titles/${encodeURIComponent(seriesId)}/episodes?season=${encodeURIComponent(season)}${
+      pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""
+    }`,
+    TTL.detail,
+  );
   return {
     episodes: data.episodes ?? [],
     totalCount: data.totalCount ?? 0,
@@ -193,20 +167,16 @@ export async function getSeriesByIds(ids: string[]): Promise<Series[]> {
 export async function searchSeries(query: string): Promise<Series[]> {
   if (!query.trim()) return [];
 
-  const url = `${API_URL}search/titles?query=${encodeURIComponent(
-    query,
-  )}&limit=50&countryCodes=US`;
-  const res = await fetch(url, {
-    method: "GET",
-    headers: { "Content-Type": "application/json" },
-  });
-
-  if (!res.ok) {
-    console.error("Error en búsqueda de series:", res.statusText);
+  let data;
+  try {
+    data = await tiffaraJson(
+      `search/titles?query=${encodeURIComponent(query.trim())}&limit=50&countryCodes=US`,
+      TTL.search,
+    );
+  } catch (err) {
+    console.error("Error en búsqueda de series:", err);
     return [];
   }
-
-  const data = await res.json();
 
   // Filter only TV series and mini series
   return (data.titles ?? [])
@@ -234,21 +204,12 @@ export async function fetchSeriesFromEndpoint(nextPageToken?: string): Promise<{
   totalResults: number;
   nextPageToken?: string;
 }> {
-  const url = `${API_URL}titles?types=TV_SERIES&types=TV_MINI_SERIES&limit=${SERIES_PER_PAGE}&sortBy=SORT_BY_POPULARITY&sortOrder=ASC&countryCodes=US${
-    nextPageToken ? `&pageToken=${nextPageToken}` : ""
-  }`;
-  const res = await fetch(url, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error(`Error al obtener series: ${res.statusText}`);
-  }
-
-  const data = await res.json();
+  const data = await tiffaraJson(
+    `titles?types=TV_SERIES&types=TV_MINI_SERIES&limit=${SERIES_PER_PAGE}&sortBy=SORT_BY_POPULARITY&sortOrder=ASC&countryCodes=US${
+      nextPageToken ? `&pageToken=${encodeURIComponent(nextPageToken)}` : ""
+    }`,
+    TTL.list,
+  );
 
   const series: Series[] = (data.titles ?? []).map((item: any) => ({
     id: item.id,

@@ -19,8 +19,14 @@ export class ImagesController {
       return;
     }
 
-    const optWidth = width ? parseInt(width as string, 10) : undefined;
-    const optHeight = height ? parseInt(height as string, 10) : undefined;
+    if (!ImagesService.isAllowedUrl(url)) {
+      res.status(400).json({ error: "La URL no está permitida." });
+      return;
+    }
+
+    const clampDim = (n?: number) => (n === undefined || isNaN(n) ? n : Math.min(Math.max(n, 1), 2000));
+    const optWidth = clampDim(width ? parseInt(width as string, 10) : undefined);
+    const optHeight = clampDim(height ? parseInt(height as string, 10) : undefined);
     const optQuality = quality ? parseInt(quality as string, 10) : undefined;
 
     if (optWidth && isNaN(optWidth)) {

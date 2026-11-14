@@ -1,6 +1,5 @@
 import { Request, Response } from "express";
-import { console } from "inspector";
-const API_URL = "https://api.tiffara.com/";
+import { tiffaraGet, isCached, TTL } from "../../core/http/tiffara.js";
 
 export async function fetchMoviesBatchRaw(
   ids: string[] | undefined | null,
@@ -11,7 +10,14 @@ export async function fetchMoviesBatchRaw(
 ) {
   if (!ids || !Array.isArray(ids) || ids.length === 0) return null;
 
-  const { concurrentRequests = 4, delayMs = 1000 } = options || {};
+  const MAX_IDS = 100;
+  if (ids.length > MAX_IDS) ids = ids.slice(0, MAX_IDS);
+  // options come from the client: clamp so 0 / huge values cannot hang the server
+  const concurrentRequests = Math.min(
+    Math.max(Math.floor(Number(options?.concurrentRequests)) || 4, 1),
+    8,
+  );
+  const delayMs = Math.min(Math.max(Number(options?.delayMs) || 1000, 0), 5000);
 
   const batches: string[][] = [];
   for (let i = 0; i < ids.length; i += concurrentRequests) {
@@ -22,28 +28,23 @@ export async function fetchMoviesBatchRaw(
 
   for (let i = 0; i < batches.length; i++) {
     const batch = batches[i];
+    let hitNetwork = false;
     const promises = batch.map(async (id) => {
       if (!id || typeof id !== "string" || !id.trim()) return null;
-      const url = `${API_URL}/titles/${encodeURIComponent(id)}`;
-      const res = await fetch(url, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-      if (!res.ok) {
-        // Aquí capturas el ID que falló
-        const idStr = typeof id === "string" ? id : JSON.stringify(id);
-        console.error(
-          `Error al obtener película con ID ${idStr}:`,
-          res.statusText,
-        );
+      const path = `/titles/${encodeURIComponent(id)}`;
+      if (!isCached(path, TTL.title)) hitNetwork = true;
+      try {
+        return await tiffaraGet(path, TTL.title);
+      } catch (err) {
+        console.error(`Error al obtener título ${id}:`, err);
         return null;
       }
-      return await res.json();
     });
-    const movies = await Promise.all(promises);
-    results.push(...movies.filter(Boolean));
+    const titles = await Promise.all(promises);
+    results.push(...titles.filter(Boolean));
 
-    if (i < batches.length - 1) {
+    // throttle only when the upstream API was actually called
+    if (hitNetwork && i < batches.length - 1) {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
@@ -65,6 +66,6 @@ export async function fetchMoviesBatchRawController(
     const result = await fetchMoviesBatchRaw(ids, options);
     res.json({ movies: result });
   } catch (err) {
-    res.status(500).json({ error: "Error interno: " + String(err) });
+    res.status(500).json({ error: "Error interno" });
   }
 }

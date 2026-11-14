@@ -5,6 +5,7 @@ export interface IMessage extends Document {
   to: any;
   content: string;
   encryptedKey?: string;
+  senderEncryptedKey?: string;
   iv?: string;
   createdAt: Date;
   read: boolean;
@@ -15,6 +16,7 @@ const messageSchema = new Schema<IMessage>({
   to: { type: Schema.Types.ObjectId, ref: "User", required: true },
   content: { type: String, required: true },
   encryptedKey: { type: String },
+  senderEncryptedKey: { type: String },
   iv: { type: String },
   createdAt: { type: Date, default: Date.now },
   read: { type: Boolean, default: false },

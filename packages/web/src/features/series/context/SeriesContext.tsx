@@ -202,7 +202,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
   // Socket.IO sync
   useEffect(() => {
     if (!user) return;
-    socketRef.current = io(ENDPOINT);
+    socketRef.current = io(ENDPOINT, { auth: (cb) => cb({ token: localStorage.getItem("accessToken") }) });
     socketRef.current.on("connect", () => {
       socketRef.current?.emit("join", String(user.id));
     });
@@ -213,6 +213,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
       });
     socketRef.current.on("series-watch-later-toggled", refreshQuery);
     socketRef.current.on("series-marked-watched", refreshQuery);
+    socketRef.current.on("series-season-marked", refreshQuery);
     socketRef.current.on("series-completed-toggled", refreshQuery);
     socketRef.current.on("episode-watched-toggled", refreshQuery);
 

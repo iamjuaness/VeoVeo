@@ -1109,8 +1109,7 @@ export default function StatsPage() {
                           <img
                             src={movie.poster || "/placeholder.svg"}
                             alt={movie.title}
-                            className="w-12 h-16 rounded object-cover shadow-sm"
-                          />
+                            className="w-12 h-16 rounded object-cover shadow-sm" loading="lazy" decoding="async" />
                           <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shadow-md">
                             #{index + 1}
                           </div>

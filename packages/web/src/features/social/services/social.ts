@@ -49,7 +49,9 @@ export async function recommendMedia(
 }
 
 export async function searchUsers(query: string) {
-  const response = await apiClient(`${SOCIAL_API}/search?query=${query}`);
+  const response = await apiClient(
+    `${SOCIAL_API}/search?query=${encodeURIComponent(query)}`
+  );
   if (!response.ok) throw new Error("Failed to search users");
   return response.json();
 }
@@ -77,11 +79,12 @@ export async function sendMessage(
   toId: string,
   content: string,
   encryptedKey?: string,
-  iv?: string
+  iv?: string,
+  senderEncryptedKey?: string
 ) {
   const response = await apiClient(`${SOCIAL_API}/chat`, {
     method: "POST",
-    body: JSON.stringify({ toId, content, encryptedKey, iv }),
+    body: JSON.stringify({ toId, content, encryptedKey, iv, senderEncryptedKey }),
   });
   if (!response.ok) throw new Error("Failed to send message");
   return response.json();

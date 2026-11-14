@@ -26,8 +26,10 @@ export async function getUserReviews(): Promise<Review[]> {
 
 export async function getReviewByMediaId(
   mediaId: string,
+  mediaType?: "movie" | "series",
 ): Promise<Review | null> {
-  const res = await apiClient(`${API_URL}/${mediaId}`, {
+  const qs = mediaType ? `?mediaType=${mediaType}` : "";
+  const res = await apiClient(`${API_URL}/${encodeURIComponent(mediaId)}${qs}`, {
     method: "GET",
   });
   return await res.json();

@@ -41,7 +41,11 @@ export async function generateKeyPair() {
   };
 }
 
-export async function encryptMessage(content: string, recipientPublicKeyBase64: string) {
+export async function encryptMessage(
+  content: string,
+  recipientPublicKeyBase64: string,
+  senderPublicKeyBase64?: string
+) {
   // 1. Generate a random AES key for this message
   const aesKey = await window.crypto.subtle.generateKey(
     { name: "AES-GCM", length: 256 },
@@ -58,26 +62,25 @@ export async function encryptMessage(content: string, recipientPublicKeyBase64: 
     encodedContent
   );
 
-  // 3. Encrypt the AES key with the recipient's RSA public key
-  const recipientPublicKey = await window.crypto.subtle.importKey(
-    "spki",
-    base64ToBuffer(recipientPublicKeyBase64),
-    { name: "RSA-OAEP", hash: "SHA-256" },
-    false,
-    ["encrypt"]
-  );
-
+  // 3. Wrap the AES key with each public key (recipient, and sender so they can read their own messages)
   const exportedAesKey = await window.crypto.subtle.exportKey("raw", aesKey);
-  const encryptedAesKey = await window.crypto.subtle.encrypt(
-    { name: "RSA-OAEP" },
-    recipientPublicKey,
-    exportedAesKey
-  );
+  const wrapKey = async (publicKeyBase64: string) => {
+    const publicKey = await window.crypto.subtle.importKey(
+      "spki",
+      base64ToBuffer(publicKeyBase64),
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      false,
+      ["encrypt"]
+    );
+    return bufferToBase64(
+      await window.crypto.subtle.encrypt({ name: "RSA-OAEP" }, publicKey, exportedAesKey)
+    );
+  };
 
-  // Return base64 strings
   return {
     encryptedContent: bufferToBase64(encryptedContent),
-    encryptedKey: bufferToBase64(encryptedAesKey),
+    encryptedKey: await wrapKey(recipientPublicKeyBase64),
+    senderEncryptedKey: senderPublicKeyBase64 ? await wrapKey(senderPublicKeyBase64) : undefined,
     iv: bufferToBase64(iv),
   };
 }

@@ -91,15 +91,20 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
   const decryptMessageItem = useCallback(
     async (m: any) => {
       if (!keys?.privateKey || !m.encryptedKey || !m.iv) return m;
+      const myId = String(user?.id || (user as any)?._id);
+      const isMine = String(m.from) === myId;
+      // Own messages carry the AES key wrapped with the sender's public key
+      const wrappedKey = isMine ? m.senderEncryptedKey : m.encryptedKey;
+      if (!wrappedKey) return { ...m, content: "[Mensaje enviado desde otro dispositivo]" };
       const decrypted = await decryptMessage(
         m.content,
-        m.encryptedKey,
+        wrappedKey,
         m.iv,
         keys.privateKey
       );
       return { ...m, content: decrypted };
     },
-    [keys]
+    [keys, user]
   );
 
   const refreshSocialData = useCallback(async () => {
@@ -123,10 +128,9 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
       refreshSocialData();
 
       // Initialize Socket
-      socketRef.current = io(API_BASE_URL);
+      socketRef.current = io(API_BASE_URL, { auth: (cb) => cb({ token: localStorage.getItem("accessToken") }) });
 
       socketRef.current.on("connect", () => {
-        socketRef.current?.emit("join", user.id || (user as any)._id);
       });
 
       socketRef.current.on("new-message", async (message) => {
@@ -201,14 +205,19 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
       }
 
       // 2. Encrypt message
-      const encrypted = await encryptMessage(content, recipientPublicKey);
+      const encrypted = await encryptMessage(
+        content,
+        recipientPublicKey,
+        keys.publicKey
+      );
 
       // 3. Send encrypted blob
       await SocialService.sendMessage(
         toId,
         encrypted.encryptedContent,
         encrypted.encryptedKey,
-        encrypted.iv
+        encrypted.iv,
+        encrypted.senderEncryptedKey
       );
     } catch (err) {
       console.error("Error sending E2EE message:", err);

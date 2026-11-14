@@ -180,8 +180,7 @@ export default function ListDetailPage() {
                   key={i}
                   src={item.mediaPoster || "/placeholder.svg"}
                   className="w-full h-full object-cover"
-                  alt=""
-                />
+                  alt="" loading="lazy" decoding="async" />
               ))}
               {list.items.length === 0 && (
                 <div className="col-span-2 flex items-center justify-center text-muted-foreground">
@@ -329,8 +328,7 @@ export default function ListDetailPage() {
                   <img
                     src={item.mediaPoster || "/placeholder.svg"}
                     alt={item.mediaTitle}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                  />
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" decoding="async" />
                   <div className="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
                     <div className="flex gap-2">
                       <Link

@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
 
 function getSecrets() {
+  if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET is required in production');
+  }
   const JWT_SECRET = process.env.JWT_SECRET || 'fallback_development_secret';
   const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || JWT_SECRET;
   return { JWT_SECRET, JWT_REFRESH_SECRET };

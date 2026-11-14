@@ -4,7 +4,8 @@ import { getMovieInWatchLater, getMovieWatchCount } from "./movie";
 import { API_BASE_URL } from "../../../shared/utils/urls";
 import { apiClient } from "../../../core/api/apiClient";
 
-const API_URL = "https://api.tiffara.com/";
+import { tiffaraJson, TTL } from "../../../core/api/tiffaraClient";
+
 const MOVIES_PER_PAGE = 24;
 
 export async function getMoviesByGenres(
@@ -15,32 +16,16 @@ export async function getMoviesByGenres(
   nextPageToken?: string;
   totalCount?: number;
 }> {
-  const url = `${API_URL}titles?types=MOVIE&types=TV_MOVIE&types=VIDEO&genres=${genre}&limit=50&sortBy=SORT_BY_POPULARITY${
-    pageToken ? `&pageToken=${pageToken}` : ""
-  }`;
-
-  const res = await fetch(url, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error(`Error al obtener películas por género: ${res.statusText}`);
-  }
-
-  return await res.json();
+  return tiffaraJson(
+    `titles?types=MOVIE&types=TV_MOVIE&types=VIDEO&genres=${encodeURIComponent(genre)}&limit=50&sortBy=SORT_BY_POPULARITY${
+      pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""
+    }`,
+    TTL.list,
+  );
 }
 
 export async function getMovieDetailById(id: string): Promise<MovieDetail> {
-  const response = await fetch(`${API_URL}titles/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-  const data = await response.json();
+  const data = await tiffaraJson(`titles/${encodeURIComponent(id)}`, TTL.detail);
 
   let watchCount = 0;
   let watchLater = false;
@@ -166,21 +151,16 @@ export async function getMoviesByIds(ids: string[]): Promise<Movie[]> {
 export async function searchMovies(query: string): Promise<Movie[]> {
   if (!query.trim()) return [];
 
-  const url = `${API_URL}search/titles?query=${encodeURIComponent(
-    query,
-  )}&limit=50&countryCodes=US`;
-
-  const res = await fetch(url, {
-    method: "GET",
-    headers: { "Content-Type": "application/json" },
-  });
-
-  if (!res.ok) {
-    console.error("Error en búsqueda de películas:", res.statusText);
+  let data;
+  try {
+    data = await tiffaraJson(
+      `search/titles?query=${encodeURIComponent(query.trim())}&limit=50&countryCodes=US`,
+      TTL.search,
+    );
+  } catch (err) {
+    console.error("Error en búsqueda de películas:", err);
     return [];
   }
-
-  const data = await res.json();
 
   // Mapeamos resultados al tipo Movie
   return (data.titles ?? []).map((item: any) => ({
@@ -195,7 +175,7 @@ export async function searchMovies(query: string): Promise<Movie[]> {
     backdrop: item.primaryImage?.url ?? "",
     watchCount: 0,
     watchLater: false,
-    duration: item.runtimeSeconds ? Math.floor(item.runtimeSeconds / 60) : 0,
+    duration: item.runtimeSeconds ? item.runtimeSeconds : 0,
   }));
 }
 
@@ -205,21 +185,12 @@ export async function fetchMoviesFromEndpoint(nextPageToken?: string): Promise<{
   totalResults: number;
   nextPageToken?: string;
 }> {
-  const url = `${API_URL}titles?types=MOVIE&types=VIDEO&limit=${MOVIES_PER_PAGE}&sortBy=SORT_BY_POPULARITY&sortOrder=ASC&countryCodes=US${
-    nextPageToken ? `&pageToken=${nextPageToken}` : ""
-  }`;
-  const res = await fetch(url, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error(`Error al obtener películas: ${res.statusText}`);
-  }
-
-  const data = await res.json();
+  const data = await tiffaraJson(
+    `titles?types=MOVIE&types=VIDEO&limit=${MOVIES_PER_PAGE}&sortBy=SORT_BY_POPULARITY&sortOrder=ASC&countryCodes=US${
+      nextPageToken ? `&pageToken=${encodeURIComponent(nextPageToken)}` : ""
+    }`,
+    TTL.list,
+  );
 
   const movies: Movie[] = (data.titles ?? []).map((item: any) => ({
     id: item.id,
@@ -245,26 +216,14 @@ export async function fetchMoviesFromEndpoint(nextPageToken?: string): Promise<{
 }
 
 export async function getMovieDurationById(id: string): Promise<any> {
-  const response = await fetch(`${API_URL}titles/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-  const data = await response.json();
+  const data = await tiffaraJson(`titles/${encodeURIComponent(id)}`, TTL.detail);
   return {
     duration: data.runtimeSeconds,
   };
 }
 
 export async function getMovieGenresById(id: number): Promise<any> {
-  const response = await fetch(`${API_URL}titles/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
-  const data = await response.json();
+  const data = await tiffaraJson(`titles/${encodeURIComponent(String(id))}`, TTL.detail);
   return {
     genres: data.genres,
   };

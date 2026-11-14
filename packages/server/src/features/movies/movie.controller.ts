@@ -33,7 +33,11 @@ async function getEnrichedWatchedMovie(
         movieId: "$moviesWatched.movieId",
         count: "$moviesWatched.count",
         duration: {
-          $ifNull: ["$movieDetail.duration", "$moviesWatched.duration"],
+          $cond: [
+            { $gt: [{ $ifNull: ["$movieDetail.duration", 0] }, 0] },
+            "$movieDetail.duration",
+            "$moviesWatched.duration",
+          ],
         },
         watchedAt: "$moviesWatched.watchedAt",
         type: { $ifNull: ["$movieDetail.type", "movie"] },
@@ -49,7 +53,7 @@ async function getEnrichedWatchedMovie(
     },
   ]);
 
-  return result[0] || null;
+  return result || null;
 }
 
 // Función para watchLater (más simple, solo cache)
@@ -76,7 +80,18 @@ async function getEnrichedWatchLaterMovie(movieId: string) {
 
 export async function addOrIncrementWatched(req: Request, res: Response) {
   const { id } = req;
-  const { movieId, duration, watchedAt } = req.body;
+  const { movieId, watchedAt } = req.body;
+  const duration = typeof req.body.duration === "number" ? req.body.duration : 0;
+
+  if (
+    typeof movieId !== "string" ||
+    !movieId ||
+    !(duration >= 0) ||
+    (watchedAt !== undefined &&
+      (!Array.isArray(watchedAt) || watchedAt.some((d: unknown) => typeof d !== "string")))
+  ) {
+    return res.status(400).json({ message: "Invalid movie" });
+  }
 
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
@@ -88,10 +103,12 @@ export async function addOrIncrementWatched(req: Request, res: Response) {
   let newMovieData;
 
   if (found) {
-    found.count += watchedAt?.length ?? 1;
-    if (watchedAt && watchedAt.length > 0) {
-      const set = new Set([...(found.watchedAt || []), ...watchedAt]);
-      found.watchedAt = Array.from(set).sort();
+    // count only dates not seen before, so a retried request does not inflate the count
+    const known = new Set(found.watchedAt || []);
+    const fresh = (watchedAt ?? []).filter((d: string) => !known.has(d));
+    found.count += watchedAt ? fresh.length : 1;
+    if (fresh.length > 0) {
+      found.watchedAt = [...known, ...fresh].sort();
     }
   } else {
     user.moviesWatched.push({
@@ -118,6 +135,10 @@ export async function addOrIncrementWatched(req: Request, res: Response) {
 export async function resetWatched(req: Request, res: Response) {
   const { id } = req;
   const { movieId } = req.body;
+
+  if (typeof movieId !== "string" || !movieId) {
+    return res.status(400).json({ message: "Invalid movie" });
+  }
 
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
@@ -154,16 +175,15 @@ export async function toggleWatchLater(req: Request, res: Response) {
   const { id } = req;
   const { movieId } = req.body;
 
+  if (typeof movieId !== "string" || !movieId) {
+    return res.status(400).json({ message: "Invalid movie" });
+  }
+
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: "User not found" });
 
   let newWatchLaterData;
   let isAdding = false;
-
-  // Cache movie metadata when adding to watch later
-  if (!user.watchLater.includes(movieId)) {
-    await ensureMediaInCache(movieId);
-  }
 
   if (user.watchLater.includes(movieId)) {
     user.watchLater = user.watchLater.filter((id) => id !== movieId);
@@ -243,8 +263,9 @@ export async function getUserMovieStatus(req: Request, res: Response) {
                 movieId: "$moviesWatched.movieId",
                 count: "$moviesWatched.count",
                 duration: {
-                  $ifNull: [
-                    "$movieDetail.runtimeMins",
+                  $cond: [
+                    { $gt: [{ $ifNull: ["$movieDetail.duration", 0] }, 0] },
+                    "$movieDetail.duration",
                     "$moviesWatched.duration",
                   ],
                 }, // Fallback to user stored duration or cached

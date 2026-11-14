@@ -104,6 +104,11 @@ export default function SocialPage() {
     Record<string, boolean>
   >({});
   const scrollRef = useRef<HTMLDivElement>(null);
+  const activeChatId = activeChat ? String(activeChat._id || activeChat.id) : null;
+  // The socket appends every incoming message: show only the open conversation
+  const chatMessages = messages.filter(
+    (m) => String(m.from) === activeChatId || String(m.to) === activeChatId
+  );
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -719,8 +724,7 @@ export default function SocialPage() {
                                   <img
                                     src={rec.mediaPoster}
                                     alt={rec.mediaTitle}
-                                    className="w-full h-full object-cover"
-                                  />
+                                    className="w-full h-full object-cover" loading="lazy" decoding="async" />
                                 ) : (
                                   <span className="text-[10px] font-black text-primary/40 uppercase tracking-widest leading-tight text-center px-1">
                                     POSTER {rec.mediaType}
@@ -947,7 +951,7 @@ export default function SocialPage() {
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-background">
-            {messages.length === 0 ? (
+            {chatMessages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center opacity-30 select-none">
                 <MessageSquare className="w-12 h-12 mb-2" />
                 <p className="text-xs font-black uppercase tracking-widest text-primary">
@@ -955,7 +959,7 @@ export default function SocialPage() {
                 </p>
               </div>
             ) : (
-              messages.map((m, i) => {
+              chatMessages.map((m, i) => {
                 const isMe =
                   m.from === currentUser?.id ||
                   m.from === (currentUser as any)?._id;

@@ -70,7 +70,7 @@ export async function login(req: Request, res: Response) {
 
 export async function refresh(req: Request, res: Response) {
   const { refreshToken } = req.body;
-  if (!refreshToken) {
+  if (!refreshToken || typeof refreshToken !== "string") {
     return res.status(400).json({ message: "Refresh token is required" });
   }
 
@@ -97,5 +97,15 @@ export async function refresh(req: Request, res: Response) {
   } catch (error) {
     console.error("Error en refresh token:", error);
     return res.status(403).json({ message: "Invalid or expired refresh token" });
+  }
+}
+
+export async function logout(req: Request, res: Response) {
+  try {
+    await User.updateOne({ _id: req.id }, { $unset: { refreshToken: 1 } });
+    return res.json({ message: "Logged out" });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: "Server error" });
   }
 }

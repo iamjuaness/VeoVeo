@@ -2,6 +2,7 @@ import React, { createContext, useEffect, useState, useMemo } from "react";
 import { jwtDecode } from "jwt-decode";
 import type { User } from "../../../interfaces/User";
 
+import { refreshAccessToken } from "../../../core/api/apiClient";
 import { API_BASE_URL } from "../../../shared/utils/urls";
 
 interface AuthContextType {
@@ -56,27 +57,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (storedAccessToken && storedRefreshToken) {
         if (isTokenExpired(storedAccessToken)) {
-          try {
-            const res = await fetch(`${API_BASE_URL}api/auth/refresh`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ refreshToken: storedRefreshToken }),
-            });
-            if (res.ok) {
-              const data = await res.json();
-              localStorage.setItem("accessToken", data.accessToken);
-              localStorage.setItem("refreshToken", data.refreshToken);
-              setAccessToken(data.accessToken);
-              setRefreshToken(data.refreshToken);
-              setRawUser(getUserFromToken(data.accessToken));
-            } else {
-              localStorage.removeItem("accessToken");
-              localStorage.removeItem("refreshToken");
-            }
-          } catch (error) {
-            console.error("Error refreshing token on init:", error);
-            localStorage.removeItem("accessToken");
-            localStorage.removeItem("refreshToken");
+          const newAccess = await refreshAccessToken();
+          if (newAccess) {
+            setAccessToken(newAccess);
+            setRefreshToken(localStorage.getItem("refreshToken"));
+            setRawUser(getUserFromToken(newAccess));
           }
         } else {
           setAccessToken(storedAccessToken);
@@ -101,6 +86,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Función para cerrar sesión
   const logout = () => {
+    // Revoke the refresh token server side (best effort)
+    const token = localStorage.getItem("accessToken");
+    if (token) {
+      fetch(`${API_BASE_URL}api/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
     setAccessToken(null);
@@ -111,8 +104,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   // Escuchar evento de cierre de sesión global (p.ej. desde apiClient)
   useEffect(() => {
     const handleLogout = () => logout();
+    // apiClient renovó el token: mantener el estado del contexto al día
+    const handleRefreshed = (e: Event) => {
+      const data = (e as CustomEvent).detail;
+      if (!data?.accessToken) return;
+      setAccessToken(data.accessToken);
+      setRefreshToken(data.refreshToken);
+    };
     window.addEventListener("auth-logout", handleLogout);
-    return () => window.removeEventListener("auth-logout", handleLogout);
+    window.addEventListener("auth-token-refreshed", handleRefreshed);
+    return () => {
+      window.removeEventListener("auth-logout", handleLogout);
+      window.removeEventListener("auth-token-refreshed", handleRefreshed);
+    };
   }, []);
 
   return (

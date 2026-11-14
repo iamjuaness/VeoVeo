@@ -24,6 +24,7 @@ import { Separator } from "../../../shared/components/ui/separator";
 import { predefinedAvatars } from "../../../shared/components/common/PredefinedAvatars";
 import { ModalSettings } from "./ModalSettings";
 import { useContext, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
 
@@ -36,6 +37,7 @@ interface UserMenuProps {
 
 export function UserMenu({ open, setOpen }: UserMenuProps) {
   const { user, setUser, logout } = useAuth();
+  const navigate = useNavigate();
   const userAvatarObj =
     predefinedAvatars.find((a) => a.id === user?.avatar) ||
     predefinedAvatars[0];
@@ -47,14 +49,14 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
   // Función para ir a estadísticas
   const goToStats = () => {
     if (user) {
-      window.location.href = "/stats";
+      navigate("/stats");
     }
     setOpen(false);
   };
 
   const goToSocial = () => {
     if (user) {
-      window.location.href = "/social";
+      navigate("/social");
     }
     setOpen(false);
   };
@@ -121,7 +123,7 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
               variant="ghost"
               className="w-full justify-between h-12 px-4 rounded-xl hover:bg-primary/5 group transition-all"
               onClick={() => {
-                window.location.href = "/profile";
+                navigate("/profile");
                 setOpen(false);
               }}
             >

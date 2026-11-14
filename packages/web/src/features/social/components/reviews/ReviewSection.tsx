@@ -35,7 +35,7 @@ export function ReviewSection({ mediaId, mediaType }: ReviewSectionProps) {
         return;
       }
       try {
-        const review = await getReviewByMediaId(mediaId);
+        const review = await getReviewByMediaId(mediaId, mediaType);
         if (review) {
           setExistingReview(review);
           setRating(review.rating);

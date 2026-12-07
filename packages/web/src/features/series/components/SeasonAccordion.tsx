@@ -22,6 +22,7 @@ import {
 } from "../services/series";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { useSeries } from "../context/SeriesContext";
+import { numberSpecials } from "../utils/specials";
 
 interface Props {
   seriesId: string;
@@ -98,7 +99,7 @@ export function SeasonAccordion({
             }
           } while (currentPageToken);
 
-          setEpisodes(allEpisodes);
+          setEpisodes(seasonNumber === 0 ? numberSpecials(allEpisodes) : allEpisodes);
           setNextPageToken(undefined); // All loaded
         } catch (err) {
           console.error("Error loading episodes:", err);
@@ -306,7 +307,9 @@ export function SeasonAccordion({
         className="w-full justify-between p-4 hover:bg-muted/50 transition-colors"
       >
         <div className="flex items-center gap-3">
-          <span className="text-lg font-bold">Temporada {seasonNumber}</span>
+          <span className="text-lg font-bold">
+            {seasonNumber === 0 ? "Especiales" : `Temporada ${seasonNumber}`}
+          </span>
           <Badge variant="secondary" className="text-xs">
             {totalCount} episodios
           </Badge>
@@ -452,7 +455,7 @@ export function SeasonAccordion({
                                   : ""
                               }`}
                             >
-                              {episode.episodeNumber}. {episode.title}
+                              {seasonNumber === 0 ? "★" : `${episode.episodeNumber}.`} {episode.title}
                             </h4>
                             <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
                               {episode.plot}

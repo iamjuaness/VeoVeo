@@ -10,8 +10,7 @@ import { useAuth } from "../../auth/hooks/useAuth";
 import * as SocialService from "../services/social";
 import { generateKeyPair, encryptMessage, decryptMessage } from "../services/crypto";
 import type { FriendRequest, Recommendation } from "@veoveo/shared";
-import { io, Socket } from "socket.io-client";
-import { API_BASE_URL } from "../../../shared/utils/urls";
+import { acquireSocket, releaseSocket } from "../../../core/api/socket";
 
 interface SocialContextType {
   friends: any[];
@@ -58,7 +57,6 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const socketRef = React.useRef<Socket | null>(null);
   const [keys, setKeys] = useState<{
     publicKey: string;
     privateKey: string;
@@ -70,9 +68,12 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
       if (stored) {
         const parsed = JSON.parse(stored);
         setKeys(parsed);
-        // Sync public key with server if not already there
-        if (accessToken) {
-          SocialService.updateProfile({ publicKey: parsed.publicKey });
+        // Sync public key with server once per user+key, not on every page load
+        const marker = `${user?.id}:${parsed.publicKey}`;
+        if (accessToken && localStorage.getItem("veoveo_chat_keys_synced") !== marker) {
+          SocialService.updateProfile({ publicKey: parsed.publicKey })
+            .then(() => localStorage.setItem("veoveo_chat_keys_synced", marker))
+            .catch(() => {});
         }
       } else {
         const newKeys = await generateKeyPair();
@@ -106,6 +107,9 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
     },
     [keys, user]
   );
+  // socket handlers read the latest decrypt fn without reconnecting when keys load
+  const decryptRef = React.useRef(decryptMessageItem);
+  decryptRef.current = decryptMessageItem;
 
   const refreshSocialData = useCallback(async () => {
     if (!accessToken) return;
@@ -127,14 +131,9 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
     if (user && accessToken) {
       refreshSocialData();
 
-      // Initialize Socket
-      socketRef.current = io(API_BASE_URL, { auth: (cb) => cb({ token: localStorage.getItem("accessToken") }) });
-
-      socketRef.current.on("connect", () => {
-      });
-
-      socketRef.current.on("new-message", async (message) => {
-        const decrypted = await decryptMessageItem(message);
+      const socket = acquireSocket();
+      const onMessage = async (message: any) => {
+        const decrypted = await decryptRef.current(message);
         setMessages((prev) => {
           if (
             prev.some((m) => (m._id || m.id) === (decrypted._id || decrypted.id))
@@ -142,21 +141,20 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
             return prev;
           return [...prev, decrypted];
         });
-      });
-
-      socketRef.current.on("friend-request-received", () => {
-        refreshSocialData();
-      });
-
-      socketRef.current.on("friend-request-response", () => {
-        refreshSocialData();
-      });
+      };
+      const onFriendChange = () => refreshSocialData();
+      socket.on("new-message", onMessage);
+      socket.on("friend-request-received", onFriendChange);
+      socket.on("friend-request-response", onFriendChange);
 
       return () => {
-        socketRef.current?.disconnect();
+        socket.off("new-message", onMessage);
+        socket.off("friend-request-received", onFriendChange);
+        socket.off("friend-request-response", onFriendChange);
+        releaseSocket();
       };
     }
-  }, [user, accessToken, refreshSocialData, decryptMessageItem]);
+  }, [user?.id, accessToken, refreshSocialData]);
 
   const sendRequest = async (toId: string) => {
     if (!accessToken) return;

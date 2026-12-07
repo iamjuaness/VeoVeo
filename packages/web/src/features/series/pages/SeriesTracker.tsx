@@ -61,7 +61,9 @@ export default function SeriesTracker() {
     toggleWatchLater,
     searchError,
     processingSeries,
+    activateFeed,
   } = useSeries();
+  useEffect(activateFeed, [activateFeed]);
 
   const [selectedGenres, setSelectedGenres] = useState<{
     all: Genre;

@@ -105,11 +105,25 @@ export async function getSeriesSeasonsInternal(id: string) {
     .sort((a, b) => Number(a.season) - Number(b.season));
 }
 
-// Helper for internal use
+// Specials come from the API as season "unknown" and without episodeNumber.
+// They are stored as season 0 with a stable number (release order) so they can be tracked.
+const isSpecialSeason = (s: unknown) =>
+  s === undefined || s === null || s === "" || s === "unknown" || Number(s) === 0;
+
+export function numberSpecials(eps: any[]): any[] {
+  const key = (e: any) => {
+    const d = e.releaseDate || {};
+    return `${String(d.year || 9999).padStart(4, "0")}${String(d.month || 0).padStart(2, "0")}${String(d.day || 0).padStart(2, "0")}${e.id}`;
+  };
+  return [...eps].sort((a, b) => key(a).localeCompare(key(b))).map((e, i) => ({ ...e, episodeNumber: i + 1 }));
+}
+
+// Helper for internal use. season "0" (or "unknown") = specials
 export async function getSeasonEpisodesInternal(
   id: string,
   season: string,
 ): Promise<any[]> {
   const all = await getAllEpisodesInternal(id);
+  if (isSpecialSeason(season)) return numberSpecials(all.filter((e: any) => isSpecialSeason(e.season)));
   return all.filter((e: any) => String(e.season) === String(season));
 }

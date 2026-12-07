@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@veoveo/web", "dev"], "port": 5173 }
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@veoveo/web", "dev"], "port": 5173 },
+    { "name": "server", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@veoveo/server", "dev"], "port": 5000 }
   ]
 }

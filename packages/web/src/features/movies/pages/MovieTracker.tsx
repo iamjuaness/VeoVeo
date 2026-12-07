@@ -64,7 +64,9 @@ export default function MovieTracker() {
     toggleWatchLater,
     processingMovies,
     searchError,
+    activateFeed,
   } = useMovies();
+  useEffect(activateFeed, [activateFeed]);
   const [selectedGenres, setSelectedGenres] = useState<{
     all: Genre;
     watched: Genre;

@@ -4,7 +4,7 @@ import app from '../../app.js';
 import User from '../users/user.model.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { hashToken } from '../../core/config/jwt.js';
+import { hashToken, signAccessToken } from '../../core/config/jwt.js';
 
 // Mock User model
 vi.mock('../users/user.model.js', () => {
@@ -266,6 +266,43 @@ describe('Auth Controller Integration Tests', () => {
         { _id: 'mock_user_id_999' },
         { $pull: { refreshTokens: hashToken(token) } },
       );
+    });
+  });
+  describe('POST /api/auth/change-password', () => {
+    const auth = () => `Bearer ${signAccessToken({ id: 'mock_user_id_999', email: 'jane@example.com', name: 'Jane', avatar: 'a' })}`;
+    const mockUser = async (plain: string) => {
+      const password = await bcrypt.hash(plain, 4);
+      vi.mocked(User.findById).mockReturnValue({ select: vi.fn().mockResolvedValue({ _id: 'mock_user_id_999', email: 'jane@example.com', password }) } as any);
+    };
+
+    it('rejects without access token', async () => {
+      const res = await request(app).post('/api/auth/change-password').send({ currentPassword: 'old_pass_1', newPassword: 'new_pass_1' });
+      expect(res.status).toBe(401);
+    });
+
+    it('rejects a wrong current password and changes nothing', async () => {
+      await mockUser('old_pass_1');
+      const res = await request(app).post('/api/auth/change-password').set('Authorization', auth())
+        .send({ currentPassword: 'wrong_pass', newPassword: 'new_pass_1' });
+      expect(res.status).toBe(400);
+      expect(User.updateOne).not.toHaveBeenCalled();
+    });
+
+    it('updates the hash, keeps only this session and returns tokens', async () => {
+      await mockUser('old_pass_1');
+      const res = await request(app).post('/api/auth/change-password').set('Authorization', auth())
+        .send({ currentPassword: 'old_pass_1', newPassword: 'new_pass_1' });
+      expect(res.status).toBe(200);
+      expect(res.body.accessToken).toBeTruthy();
+      const update = (vi.mocked(User.updateOne).mock.calls[0] as any[])[1] as any;
+      expect(await bcrypt.compare('new_pass_1', update.$set.password)).toBe(true);
+      expect(update.$set.refreshTokens).toEqual([hashToken(res.body.refreshToken)]);
+    });
+
+    it('rejects a short new password', async () => {
+      const res = await request(app).post('/api/auth/change-password').set('Authorization', auth())
+        .send({ currentPassword: 'old_pass_1', newPassword: 'short' });
+      expect(res.status).toBe(400);
     });
   });
 });

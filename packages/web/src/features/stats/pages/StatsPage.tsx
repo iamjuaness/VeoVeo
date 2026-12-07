@@ -11,7 +11,6 @@
   Download,
   Info,
   Trophy,
-  Medal,
 } from "lucide-react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -26,9 +25,16 @@ import {
 import { Progress } from "../../../shared/components/ui/progress";
 import { Badge } from "../../../shared/components/ui/badge";
 import { useMovies } from "../../movies/context/MoviesContext";
+import { useSeries } from "../../series/context/SeriesContext";
 import { Link, useNavigate } from "react-router-dom";
 import { UserMenu } from "../../auth/components/UserMenu";
+import { ProfileInsights } from "../components/ProfileInsights";
+import { SeriesStats } from "../components/SeriesStats";
 import { useMemo, useState, useRef } from "react";
+import { useGamification } from "../hooks/useGamification";
+import { AchievementsPanel } from "../components/AchievementsPanel";
+import { CombinedCalendar } from "../components/CombinedCalendar";
+import { genreEs } from "../../../shared/utils/profileAnalysis";
 import { FullScreenLoader } from "../../../shared/components/common/Loader";
 import {
   percentile,
@@ -70,11 +76,15 @@ function shiftDate(date: Date, numDays: number): Date {
 }
 
 export default function StatsPage() {
-  const { totalResults } = useMovies();
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [tab, setTab] = useState<"profile" | "movies" | "series" | "achievements">("profile");
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
-  const { moviesWatchedList, moviesWatchLaterList, statsLoading } = useMovies();
+  const { moviesWatchedList, moviesWatchLaterList, statsLoading: moviesLoading } = useMovies();
+  const { statsLoading: seriesLoading } = useSeries();
+  const statsLoading = moviesLoading || seriesLoading;
+  const { game } = useGamification();
+  const movieTracks = game.tracks.filter((t) => t.category === "movies");
   const navigate = useNavigate();
 
   // Gesture handling
@@ -110,6 +120,14 @@ export default function StatsPage() {
     const totalMinutes = Math.floor(totalSeconds / 60);
     const totalHours = Math.floor(totalMinutes / 60);
     const remainingMinutes = totalMinutes % 60;
+    // time actually spent: each rewatch counts again (same rule as the Perfil tab)
+    const totalViews = moviesWatchedList.reduce((acc, m) => acc + Math.max(1, m.watchCount || 1), 0);
+    const viewSeconds = moviesWatchedList.reduce(
+      (acc, m) => acc + (m.duration ?? 0) * Math.max(1, m.watchCount || 1),
+      0
+    );
+    const viewHours = Math.floor(viewSeconds / 3600);
+    const viewRemainingMinutes = Math.floor(viewSeconds / 60) % 60;
     const genreCountMap: Record<string, number> = {};
 
     // Contar solo el primer género de cada película
@@ -213,8 +231,10 @@ export default function StatsPage() {
     };
 
     return {
-      totalMovies: totalResults,
       watchedMovies: moviesWatchedList.length,
+      totalViews,
+      viewHours,
+      viewRemainingMinutes,
       totalSeconds,
       totalMinutes,
       totalHours,
@@ -226,7 +246,6 @@ export default function StatsPage() {
       mostWatchedMovies,
       topDecades,
       watchLaterCount: moviesWatchLaterList.length,
-      completionRate: (moviesWatchedList.length / totalResults) * 100,
       rewatchRate,
       weightedRating,
       p50Rating,
@@ -247,306 +266,8 @@ export default function StatsPage() {
       watchLaterRemainingMinutes,
       genreCountMap, // Expose map for achievements
     };
-  }, [moviesWatchLaterList, moviesWatchedList, totalResults]);
+  }, [moviesWatchLaterList, moviesWatchedList]);
 
-  const uniq = <T,>(arr: T[]) => Array.from(new Set(arr));
-
-  const totalBefore1980 = moviesWatchedList.filter((m) => m.year < 1980).length;
-  const moviesByDecade = (decade: number) =>
-    moviesWatchedList.filter((m) => Math.floor(m.year / 10) * 10 === decade)
-      .length;
-  const rewatchMaxCount = Math.max(
-    ...moviesWatchedList.map((m) => m.watchCount || 1),
-    0
-  );
-  const weekStreak = (() => {
-    // Calcula racha máxima semanal aproximada
-    const days = uniq(
-      moviesWatchedList.flatMap((m) =>
-        (m.watchedAt ?? []).map((d) => d.slice(0, 10))
-      )
-    ).sort();
-    let streak = 1,
-      max = 1;
-    for (let i = 1; i < days.length; i++) {
-      const prev = new Date(days[i - 1]);
-      const curr = new Date(days[i]);
-      const diff = (curr.getTime() - prev.getTime()) / (1000 * 3600 * 24);
-      if (diff <= 1.5) {
-        streak++;
-        max = Math.max(max, streak);
-      } else {
-        streak = 1;
-      }
-    }
-    return max;
-  })();
-
-  // Puedes ajustar los nombres, criterios e iconos/textos según tu preferencia
-  const LOGROS = [
-    {
-      id: "cinefilo1",
-      name: "Cinéfilo Novato",
-      desc: "5 películas vistas",
-      icon: `🎬`,
-      achieved: stats.watchedMovies >= 5,
-      progress: Math.min(stats.watchedMovies, 5) + "/5",
-      left: Math.max(0, 5 - stats.watchedMovies),
-    },
-    {
-      id: "cinefilo2",
-      name: "Cinéfilo Regular",
-      desc: "20 películas vistas",
-      icon: "🎥",
-      achieved: stats.watchedMovies >= 20,
-      progress: Math.min(stats.watchedMovies, 20) + "/20",
-      left: Math.max(0, 20 - stats.watchedMovies),
-    },
-    {
-      id: "cinefilo3",
-      name: "Cinéfilo Experto",
-      desc: "100+ películas vistas",
-      icon: "🏆",
-      achieved: stats.watchedMovies >= 100,
-      progress: Math.min(stats.watchedMovies, 100) + "/100",
-      left: Math.max(0, 100 - stats.watchedMovies),
-    },
-    {
-      id: "maratonista24h",
-      name: "Maratón 24h",
-      desc: "24 horas acumuladas",
-      icon: "⏰",
-      achieved: stats.totalHours >= 24,
-      progress: Math.min(stats.totalHours, 24) + "h/24h",
-      left: Math.max(0, 24 - stats.totalHours),
-    },
-    {
-      id: "maratonista72h",
-      name: "Maratón 72h",
-      desc: "72 horas acumuladas",
-      icon: "⏳",
-      achieved: stats.totalHours >= 72,
-      progress: Math.min(stats.totalHours, 72) + "h/72h",
-      left: Math.max(0, 72 - stats.totalHours),
-    },
-    {
-      id: "genero-diverso-8",
-      name: "Explorador de Géneros",
-      desc: "Ver 8 géneros distintos",
-      icon: "🧭",
-      achieved: stats.genreDiversity.unique >= 8,
-      progress: Math.min(stats.genreDiversity.unique, 8) + "/8",
-      left: Math.max(0, 8 - stats.genreDiversity.unique),
-    },
-    {
-      id: "genero-diverso-16",
-      name: "Gran Explorador",
-      desc: "Ver 16 géneros distintos",
-      icon: "🌏",
-      achieved: stats.genreDiversity.unique >= 16,
-      progress: Math.min(stats.genreDiversity.unique, 16) + "/16",
-      left: Math.max(0, 16 - stats.genreDiversity.unique),
-    },
-    {
-      id: "curador",
-      name: "Curador Exigente",
-      desc: "Promedio rating ≥8, con 20 películas",
-      icon: "⭐",
-      achieved: stats.averageRating >= 8 && stats.watchedMovies >= 20,
-      progress:
-        stats.averageRating.toFixed(2) +
-        " / 8.00 (" +
-        stats.watchedMovies +
-        "/20 pelis)",
-      left:
-        stats.averageRating < 8
-          ? (8 - stats.averageRating).toFixed(2) + " de rating"
-          : 20 - stats.watchedMovies + " pelis",
-    },
-    {
-      id: "elite",
-      name: "Curador Élite",
-      desc: "Promedio rating ≥8.5, con 50 películas",
-      icon: "👑",
-      achieved: stats.averageRating >= 8.5 && stats.watchedMovies >= 50,
-      progress:
-        stats.averageRating.toFixed(2) +
-        " / 8.50 (" +
-        stats.watchedMovies +
-        "/50 pelis)",
-      left:
-        stats.averageRating < 8.5
-          ? (8.5 - stats.averageRating).toFixed(2) + " de rating"
-          : 50 - stats.watchedMovies + " pelis",
-    },
-    {
-      id: "fan-dedicado",
-      name: "Fan Recurrente",
-      desc: "Mira una peli 3 veces",
-      icon: "🔄",
-      achieved: rewatchMaxCount >= 3,
-      progress: Math.min(rewatchMaxCount, 3) + "/3",
-      left: Math.max(0, 3 - rewatchMaxCount),
-    },
-    {
-      id: "ultra-fan",
-      name: "Ultra Fan",
-      desc: "Mira una peli 10 veces (!)",
-      icon: "💯",
-      achieved: rewatchMaxCount >= 10,
-      progress: Math.min(rewatchMaxCount, 10) + "/10",
-      left: Math.max(0, 10 - rewatchMaxCount),
-    },
-    {
-      id: "arqueologo",
-      name: "Arqueólogo",
-      desc: "10+ películas anteriores a 1980",
-      icon: "🏛️",
-      achieved: totalBefore1980 >= 10,
-      progress: Math.min(totalBefore1980, 10) + "/10",
-      left: Math.max(0, 10 - totalBefore1980),
-    },
-    {
-      id: "super-ochentoso",
-      name: "Época Favorita",
-      desc: "20+ películas de la misma década",
-      icon: "🕰️",
-      achieved: [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].some(
-        (decade) => moviesByDecade(decade) >= 20
-      ),
-      progress: [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]
-        .map((d) => `${d}s:${moviesByDecade(d)}`)
-        .join(" | "),
-      left: "Llega a 20 en tu década favorita",
-    },
-    {
-      id: "racha",
-      name: "Racha imparable",
-      desc: "Ver películas 7 días seguidos",
-      icon: "🔥",
-      achieved: weekStreak >= 7,
-      progress: Math.min(weekStreak, 7) + "/7",
-      left: Math.max(0, 7 - weekStreak) + " días seguidos",
-    },
-    {
-      id: "semana-cinefila",
-      name: "Semana Cinéfila",
-      desc: "Ver peli todos los días de la semana",
-      icon: "📅",
-      achieved: (() => {
-        const dow = [0, 1, 2, 3, 4, 5, 6];
-        const days = uniq(
-          moviesWatchedList.flatMap((m) =>
-            (m.watchedAt ?? []).map((d) => new Date(d).getDay())
-          )
-        );
-        return dow.every((d) => days.includes(d));
-      })(),
-      progress:
-        "Días activos: " +
-        uniq(
-          moviesWatchedList.flatMap((m) =>
-            (m.watchedAt ?? []).map((d) => new Date(d).getDay())
-          )
-        ).length +
-        "/7",
-      left: "Ver pelis todos los días una semana",
-    },
-    {
-      id: "gran-completador",
-      name: "Gran Completador",
-      desc: "50 pelis con rating >7.5",
-      icon: "📈",
-      achieved: moviesWatchedList.filter((m) => m.rating >= 7.5).length >= 50,
-      progress: moviesWatchedList.filter((m) => m.rating >= 7.5).length + "/50",
-      left:
-        Math.max(
-          0,
-          50 - moviesWatchedList.filter((m) => m.rating >= 7.5).length
-        ) + " pelis",
-    },
-    {
-      id: "planificador",
-      name: "Planificador",
-      desc: "50+ películas en Watchlist",
-      icon: "📝",
-      achieved: stats.watchLaterCount >= 50,
-      progress: Math.min(stats.watchLaterCount, 50) + "/50",
-      left: Math.max(0, 50 - stats.watchLaterCount),
-    },
-    {
-      id: "indeciso",
-      name: "Coleccionista",
-      desc: "100+ películas en Watchlist",
-      icon: "📚",
-      achieved: stats.watchLaterCount >= 100,
-      progress: Math.min(stats.watchLaterCount, 100) + "/100",
-      left: Math.max(0, 100 - stats.watchLaterCount),
-    },
-    {
-      id: "critico-duro",
-      name: "Crítico Duro",
-      desc: "Calificar una película con 1 estrella",
-      icon: "🔨",
-      achieved: moviesWatchedList.some((m) => m.rating === 1),
-      progress: moviesWatchedList.some((m) => m.rating === 1) ? "1/1" : "0/1",
-      left: moviesWatchedList.some((m) => m.rating === 1) ? 0 : 1,
-    },
-    {
-      id: "perfeccionista",
-      name: "Perfeccionista",
-      desc: "Calificar una película con 10 estrellas",
-      icon: "💎",
-      achieved: moviesWatchedList.some((m) => m.rating === 10),
-      progress: moviesWatchedList.some((m) => m.rating === 10) ? "1/1" : "0/1",
-      left: moviesWatchedList.some((m) => m.rating === 10) ? 0 : 1,
-    },
-    {
-      id: "rey-drama",
-      name: "Rey del Drama",
-      desc: "Ver 10 películas de Drama",
-      icon: "🎭",
-      achieved: (stats.genreCountMap["Drama"] || 0) >= 10,
-      progress: (stats.genreCountMap["Drama"] || 0) + "/10",
-      left: Math.max(0, 10 - (stats.genreCountMap["Drama"] || 0)),
-    },
-    {
-      id: "accion-hero",
-      name: "Héroe de Acción",
-      desc: "Ver 10 películas de Acción",
-      icon: "💥",
-      achieved: (stats.genreCountMap["Action"] || 0) >= 10,
-      progress: (stats.genreCountMap["Action"] || 0) + "/10",
-      left: Math.max(0, 10 - (stats.genreCountMap["Action"] || 0)),
-    },
-    {
-      id: "risa-asegurada",
-      name: "Risa Asegurada",
-      desc: "Ver 10 Comedias",
-      icon: "😂",
-      achieved: (stats.genreCountMap["Comedy"] || 0) >= 10,
-      progress: (stats.genreCountMap["Comedy"] || 0) + "/10",
-      left: Math.max(0, 10 - (stats.genreCountMap["Comedy"] || 0)),
-    },
-    {
-      id: "terrorifico",
-      name: "Amante del Terror",
-      desc: "Ver 10 películas de Terror",
-      icon: "👻",
-      achieved: (stats.genreCountMap["Horror"] || 0) >= 10,
-      progress: (stats.genreCountMap["Horror"] || 0) + "/10",
-      left: Math.max(0, 10 - (stats.genreCountMap["Horror"] || 0)),
-    },
-    {
-      id: "futurista",
-      name: "Futurista",
-      desc: "Ver 10 películas de Sci-Fi",
-      icon: "👽",
-      achieved: (stats.genreCountMap["Sci-Fi"] || 0) >= 10,
-      progress: (stats.genreCountMap["Sci-Fi"] || 0) + "/10",
-      left: Math.max(0, 10 - (stats.genreCountMap["Sci-Fi"] || 0)),
-    },
-  ];
 
   const bins = Array.from({ length: 11 }, (_, i) => ({
     bin: (4 + i * 0.5).toFixed(1), // "4.0", "4.5", ..., "10.0"
@@ -595,7 +316,7 @@ export default function StatsPage() {
   }));
 
   const affinityData = stats.genreAffinity.map((g) => ({
-    genre: g.genre,
+    genre: genreEs(g.genre),
     avg: g.avg,
   }));
 
@@ -817,21 +538,56 @@ export default function StatsPage() {
         </div>
       </header>
 
-      {/* Download Report Button - Outside PDF capture area */}
-      <div className="container mx-auto px-4 pt-24 sm:pt-28 pb-4">
-        <div className="flex justify-end">
+      {/* Tabs + PDF button: sticky under the fixed header, outside the PDF capture area */}
+      <div className="sticky top-16 z-40 mt-16 sm:mt-20 mb-4 bg-background/85 backdrop-blur border-b border-border/40">
+        <div className="container mx-auto px-4 py-2 flex items-center gap-2">
+          <div role="tablist" aria-label="Secciones de estadísticas" className="flex gap-1 p-1 rounded-xl bg-muted/60 flex-1 sm:flex-none overflow-x-auto scrollbar-hide">
+            {(
+              [
+                ["profile", "🧠", "Perfil"],
+                ["movies", "🎬", "Películas"],
+                ["series", "📺", "Series"],
+                ["achievements", "🏆", "Logros"],
+              ] as const
+            ).map(([key, icon, label]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => {
+                  setTab(key);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className={`flex-1 sm:flex-none whitespace-nowrap px-2 sm:px-4 py-2 rounded-lg text-[13px] sm:text-sm font-medium transition-colors ${
+                  tab === key ? "bg-background shadow text-foreground" : "text-foreground/70 hover:text-foreground"
+                }`}
+              >
+                <span aria-hidden="true">{icon}</span> {label}
+              </button>
+            ))}
+          </div>
           <Button
             onClick={handleDownloadPDF}
             disabled={isGeneratingPDF}
-            className="gap-2 bg-linear-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold shadow-lg"
+            aria-label="Descargar reporte PDF"
+            className="ml-auto shrink-0 gap-2 bg-linear-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold shadow-lg"
           >
             <Download className="w-4 h-4" />
-            {isGeneratingPDF ? "Generando PDF..." : "Descargar Reporte PDF"}
+            <span className="hidden sm:inline">{isGeneratingPDF ? "Generando PDF..." : "Descargar PDF"}</span>
           </Button>
         </div>
       </div>
 
       <main className="container mx-auto px-4 pb-28 lg:pb-8" ref={reportRef}>
+        {tab === "profile" && (
+          <div className="space-y-6">
+            <ProfileInsights />
+            <CombinedCalendar days={game.days} streak={game.streak} />
+          </div>
+        )}
+        {tab === "achievements" && <AchievementsPanel game={game} />}
+        {tab === "series" && <SeriesStats />}
+        {tab === "movies" && (<>
         <div>
           {/* Estadísticas generales */}
           <div className="mb-6">
@@ -858,11 +614,11 @@ export default function StatsPage() {
                   {stats.watchedMovies.toLocaleString("es-ES")}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  de {stats.totalMovies.toLocaleString("es-ES")} total (
-                  {stats.completionRate.toFixed(2)}
-                  %)
+                  {stats.totalViews.toLocaleString("es-ES")} reproducciones en total
                 </p>
-                <Progress value={stats.completionRate} className="mt-2" />
+                <p className="text-xs text-green-600/80 mt-1">
+                  {(stats.totalViews - stats.watchedMovies).toLocaleString("es-ES")} repeticiones
+                </p>
               </CardContent>
             </Card>
 
@@ -874,11 +630,14 @@ export default function StatsPage() {
                 <Clock className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-blue-600">
-                  {stats.totalHours}h {stats.remainingMinutes}m
+                <div className="text-2xl font-bold text-blue-600 whitespace-nowrap">
+                  {stats.viewHours.toLocaleString("es-ES")}h {stats.viewRemainingMinutes}m
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {Math.floor(stats.totalHours / 24)} días de contenido
+                  {(stats.viewHours / 24).toFixed(1)} días, contando repeticiones
+                </p>
+                <p className="text-xs text-blue-500 mt-1">
+                  Sin repetir: {stats.totalHours.toLocaleString("es-ES")}h
                 </p>
               </CardContent>
             </Card>
@@ -1010,6 +769,7 @@ export default function StatsPage() {
                       } as any;
                     }}
                     showWeekdayLabels={false}
+                    monthLabels={["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]}
                   />
                   <ReactTooltip id="calendar-tooltip" />
                 </CardContent>
@@ -1036,7 +796,7 @@ export default function StatsPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={stats.topGenres
-                        .map(([name, value]) => ({ name, value }))
+                        .map(([name, value]) => ({ name: genreEs(name), value }))
                         .slice(0, 10)}
                       layout="vertical"
                       margin={{ left: 20, right: 20, top: 10, bottom: 10 }}
@@ -1220,7 +980,7 @@ export default function StatsPage() {
                         Promedio/Peli
                       </div>
                       <div className="text-xl font-bold text-blue-600">
-                        {(stats.totalMinutes / stats.watchedMovies).toFixed(0)}m
+                        {stats.watchedMovies ? (stats.totalMinutes / stats.watchedMovies).toFixed(0) : 0}m
                       </div>
                     </div>
                     <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
@@ -1228,10 +988,7 @@ export default function StatsPage() {
                         Max Duración
                       </div>
                       <div className="text-xl font-bold text-orange-600">
-                        {Math.max(
-                          ...stats.mostWatchedMovies.map((m) => m.duration / 60)
-                        ).toFixed(0)}
-                        m
+                        {Math.round((stats.outliers.longest?.duration ?? 0) / 60)}m
                       </div>
                     </div>
                     <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/20">
@@ -1251,9 +1008,9 @@ export default function StatsPage() {
                       </div>
                       <div
                         className="text-lg font-bold text-green-600 truncate"
-                        title={stats.topGenres[0]?.[0] || "N/A"}
+                        title={genreEs(stats.topGenres[0]?.[0] ?? "") || "N/A"}
                       >
-                        {stats.topGenres[0]?.[0] || "N/A"}
+                        {genreEs(stats.topGenres[0]?.[0] ?? "") || "N/A"}
                       </div>
                     </div>
                   </div>
@@ -1266,100 +1023,39 @@ export default function StatsPage() {
                 </CardContent>
               </Card>
 
-              {/* Logros */}
+              {/* Nivel y logros: el detalle vive en la pestaña Logros */}
               <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow col-span-1 lg:col-span-2">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
-                    <Trophy className="w-5 h-5 text-yellow-500" />
-                    Logros y Medallas
+                    <Trophy className="w-5 h-5 text-primary" />
+                    Tus logros de películas
                   </CardTitle>
                   <CardDescription>
-                    {LOGROS.filter((l) => l.achieved).length} de {LOGROS.length}{" "}
-                    desbloqueados
+                    Nivel {game.level} · {movieTracks.reduce((a, t) => a + t.level, 0)} de{" "}
+                    {movieTracks.reduce((a, t) => a + t.thresholds.length, 0)} niveles de películas desbloqueados
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="h-80 overflow-y-auto pr-2 custom-scrollbar">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {LOGROS.filter((l) => l.achieved).length === 0 && (
-                      <div className="col-span-full text-center py-8 text-muted-foreground text-sm">
-                        ¡Sigue viendo películas para desbloquear logros!
-                      </div>
-                    )}
-                    {LOGROS.sort((a, b) =>
-                      a.achieved === b.achieved ? 0 : a.achieved ? -1 : 1
-                    ).map((logro) => (
-                      <div
-                        key={logro.id}
-                        className={`relative flex items-center gap-3 p-3 rounded-xl border transition-all duration-200 ${
-                          logro.achieved
-                            ? "bg-gradient-to-br from-yellow-500/5 to-orange-500/5 border-yellow-500/20 shadow-sm hover:shadow-md hover:border-yellow-500/40"
-                            : "bg-muted/20 border-border/30 opacity-50 grayscale hover:opacity-70"
-                        }`}
-                      >
-                        <div
-                          className={`w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-2xl shadow-inner ${
-                            logro.achieved
-                              ? "bg-gradient-to-br from-yellow-400 to-orange-500 text-white ring-2 ring-yellow-500/20"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {logro.icon}
-                        </div>
+                <CardContent className="space-y-3">
+                  {movieTracks
+                    .filter((t) => t.next !== null)
+                    .sort((a, b) => b.pct - a.pct)
+                    .slice(0, 4)
+                    .map((t) => (
+                      <div key={t.id} className="flex items-center gap-3">
+                        <span className="text-2xl w-8 text-center" aria-hidden="true">{t.icon}</span>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-0.5">
-                            <p
-                              className={`font-bold text-sm truncate ${
-                                logro.achieved
-                                  ? "text-foreground"
-                                  : "text-muted-foreground"
-                              }`}
-                            >
-                              {logro.name}
-                            </p>
-                            {logro.achieved && (
-                              <Medal className="w-4 h-4 text-yellow-500 shrink-0" />
-                            )}
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium truncate">{t.title}</span>
+                            <span className="text-xs text-muted-foreground shrink-0">{t.tierName}</span>
                           </div>
-                          <p
-                            className="text-xs text-muted-foreground line-clamp-2 leading-tight mb-1.5"
-                            title={logro.desc}
-                          >
-                            {logro.desc}
-                          </p>
-
-                          {/* Progress Bar for unachieved */}
-                          {!logro.achieved && (
-                            <div className="w-full bg-muted/50 rounded-full h-1.5 mt-1 overflow-hidden">
-                              <div
-                                className="bg-orange-400 h-full rounded-full transition-all duration-500"
-                                style={{
-                                  width: `${Math.min(
-                                    100,
-                                    typeof logro.progress === "string"
-                                      ? 0
-                                      : parseFloat(logro.progress as any) || 0
-                                  )}%`,
-                                }}
-                              ></div>
-                            </div>
-                          )}
-                          {!logro.achieved && (
-                            <p className="text-[10px] text-orange-500 font-medium mt-1 text-right">
-                              Falta:{" "}
-                              {typeof logro.left === "number" && logro.left > 0
-                                ? logro.left
-                                : logro.left || logro.progress}
-                            </p>
-                          )}
-                          {logro.achieved && (
-                            <p className="text-[10px] text-green-600 font-medium mt-1">
-                              ¡Completado!
-                            </p>
-                          )}
+                          <Progress value={t.pct} className="h-1.5 mt-1" />
+                          <p className="text-[11px] text-muted-foreground mt-0.5">{t.goal(t.next!)}</p>
                         </div>
                       </div>
                     ))}
-                  </div>
+                  <Button variant="outline" className="w-full" onClick={() => { setTab("achievements"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    Ver todos los logros
+                  </Button>
                 </CardContent>
               </Card>
             </div>
@@ -1508,7 +1204,7 @@ export default function StatsPage() {
                           },
                           {
                             name: "Restantes",
-                            value: 19 - stats.genreDiversity.unique,
+                            value: Math.max(0, 19 - stats.genreDiversity.unique),
                             fill: "#374151",
                           },
                         ]}
@@ -2338,6 +2034,7 @@ export default function StatsPage() {
             </Card>
           </div>
         </section>
+        </>)}
       </main>
     </div>
   );

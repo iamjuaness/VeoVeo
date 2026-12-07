@@ -33,6 +33,7 @@ import { getSeriesProgressApi } from "../services/series";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { useSeries } from "../context/SeriesContext";
 import { SeasonAccordion } from "../components/SeasonAccordion";
+import { seasonToNumber } from "../utils/specials";
 import { Theme } from "../../../shared/components/layout/Theme";
 import { ModalLogin } from "../../auth/components/ModalLogin";
 import { ModalRegister } from "../../auth/components/ModalRegister";
@@ -157,9 +158,11 @@ export default function SeriesDetailPage() {
     if (series && series.seasons) {
       const allEpisodes: WatchedEpisode[] = [];
       series.seasons.forEach((season) => {
+        const sn = seasonToNumber(season.season);
+        if (sn === 0) return; // "marcar todo" no incluye especiales (igual que el servidor)
         for (let i = 1; i <= (season.episodeCount || 0); i++) {
           allEpisodes.push({
-            seasonNumber: Number(season.season),
+            seasonNumber: sn,
             episodeNumber: i,
             watchedAt: new Date(),
           });
@@ -488,15 +491,18 @@ export default function SeriesDetailPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {[...(series.seasons || [])]
-                    .sort(
-                      (a: any, b: any) => Number(a.season) - Number(b.season),
-                    )
+                    .sort((a: any, b: any) => {
+                      // especiales (season 0 / "unknown") al final
+                      const na = seasonToNumber(a.season) || Infinity;
+                      const nb = seasonToNumber(b.season) || Infinity;
+                      return na === nb ? 0 : na - nb;
+                    })
                     .map((season: any) => (
                       <SeasonAccordion
                         key={season.season}
                         seriesId={series.id}
                         season={season}
-                        seasonNumber={Number(season.season)}
+                        seasonNumber={seasonToNumber(season.season)}
                         onProgressChange={handleProgressChange}
                         initialWatchedEpisodes={watchedEpisodes}
                       />

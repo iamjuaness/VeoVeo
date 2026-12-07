@@ -93,7 +93,7 @@ export async function addOrIncrementWatched(req: Request, res: Response) {
     return res.status(400).json({ message: "Invalid movie" });
   }
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("moviesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   // Cache movie metadata on-demand
@@ -140,7 +140,7 @@ export async function resetWatched(req: Request, res: Response) {
     return res.status(400).json({ message: "Invalid movie" });
   }
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("moviesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   const movieIndex = user.moviesWatched.findIndex((m) => m.movieId === movieId);
@@ -179,7 +179,7 @@ export async function toggleWatchLater(req: Request, res: Response) {
     return res.status(400).json({ message: "Invalid movie" });
   }
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("watchLater");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   let newWatchLaterData;
@@ -207,125 +207,54 @@ export async function toggleWatchLater(req: Request, res: Response) {
 export async function getUserMovieStatus(req: Request, res: Response) {
   const { id } = req;
 
-  // Use aggregation to fetch everything in one DB round trip
-  const [result] = await User.aggregate([
-    { $match: { _id: new mongoose.Types.ObjectId(id) } },
-    {
-      $project: {
-        moviesWatched: 1,
-        watchLater: 1,
-      },
-    },
-    // 1. Enrich Watch Later (Array of strings)
-    {
-      $lookup: {
-        from: MediaCacheModel.collection.name,
-        localField: "watchLater",
-        foreignField: "id",
-        as: "watchLaterDetails",
-      },
-    },
-    // 2. Unwind moviesWatched to enrich individual items
-    {
-      $unwind: {
-        path: "$moviesWatched",
-        preserveNullAndEmptyArrays: true,
-      },
-    },
-    // 3. Lookup details for each watched movie
-    {
-      $lookup: {
-        from: MediaCacheModel.collection.name,
-        localField: "moviesWatched.movieId",
-        foreignField: "id",
-        as: "watchedDetails",
-      },
-    },
-    // 4. Merge details and re-group
-    {
-      $addFields: {
-        // Take the first match from lookup (should be unique by imdbId)
-        movieDetail: { $arrayElemAt: ["$watchedDetails", 0] },
-      },
-    },
-    {
-      $group: {
-        _id: "$_id",
-        watchLaterDetails: { $first: "$watchLaterDetails" },
-        // Reconstruct moviesWatched array with merged data
-        moviesWatched: {
-          $push: {
-            $cond: [
-              { $ifNull: ["$moviesWatched.movieId", false] }, // Only if movieId exists (handle empty array case)
-              {
-                id: "$moviesWatched.movieId", // Frontend expects 'id'
-                movieId: "$moviesWatched.movieId",
-                count: "$moviesWatched.count",
-                duration: {
-                  $cond: [
-                    { $gt: [{ $ifNull: ["$movieDetail.duration", 0] }, 0] },
-                    "$movieDetail.duration",
-                    "$moviesWatched.duration",
-                  ],
-                }, // Fallback to user stored duration or cached
-                watchedAt: "$moviesWatched.watchedAt",
-                // Full Metadata
-                type: { $ifNull: ["$movieDetail.type", "movie"] },
-                title: { $ifNull: ["$movieDetail.title", "Unknown Title"] },
-                year: "$movieDetail.year",
-                genres: { $ifNull: ["$movieDetail.genres", []] },
-                rating: "$movieDetail.rating",
-                description: { $ifNull: ["$movieDetail.description", ""] },
-                poster: { $ifNull: ["$movieDetail.poster", ""] },
-                backdrop: { $ifNull: ["$movieDetail.backdrop", ""] },
-                lastUpdated: "$movieDetail.lastUpdated",
-              },
-              "$$REMOVE", // Exclude nulls if array was initially empty
-            ],
-          },
-        },
-      },
-    },
-    {
-      $project: {
-        moviesWatched: 1,
-        // Format watchLater similar to enriched output
-        watchLater: {
-          $map: {
-            input: "$watchLaterDetails",
-            as: "wl",
-            in: {
-              id: "$$wl.id",
-              movieId: "$$wl.id",
-              watchLater: true,
-              // Full Metadata
-              type: { $ifNull: ["$$wl.type", "movie"] },
-              duration: "$$wl.duration",
-              title: "$$wl.title",
-              year: "$$wl.year",
-              genres: { $ifNull: ["$$wl.genres", []] },
-              rating: "$$wl.rating",
-              description: { $ifNull: ["$$wl.description", ""] },
-              poster: { $ifNull: ["$$wl.poster", ""] },
-              backdrop: { $ifNull: ["$$wl.backdrop", ""] },
-              lastUpdated: "$$wl.lastUpdated",
-            },
-          },
-        },
-      },
-    },
-  ]);
+  // Two indexed queries ($in on MediaCache.id) instead of one $lookup per watched movie
+  const user = await User.findById(id).select("moviesWatched watchLater").lean();
+  if (!user) return res.status(404).json({ message: "User not found" });
 
-  if (!result) return res.status(404).json({ message: "User not found" });
+  const watched = user.moviesWatched ?? [];
+  const later = user.watchLater ?? [];
+  const ids = [...new Set([...watched.map((m) => m.movieId), ...later])];
+  const metas = await MediaCacheModel.find({ id: { $in: ids } })
+    .select("id type title year genres rating description poster backdrop duration lastUpdated")
+    .lean();
+  const byId = new Map(metas.map((m) => [m.id, m]));
 
-  const response = {
-    moviesWatched: result.moviesWatched || [],
-    watchLater: result.watchLater || [],
-    stats: {
-      watchedCount: result.moviesWatched?.length || 0,
-      watchLaterCount: result.watchLater?.length || 0,
-    },
-  };
+  const meta = (m: any, fallbackType: string) => ({
+    type: m?.type ?? fallbackType,
+    title: m?.title ?? "Unknown Title",
+    year: m?.year,
+    genres: m?.genres ?? [],
+    rating: m?.rating,
+    description: m?.description ?? "",
+    poster: m?.poster ?? "",
+    backdrop: m?.backdrop ?? "",
+    lastUpdated: m?.lastUpdated,
+  });
 
-  res.json(response);
+  const moviesWatched = watched.map((w) => {
+    const m = byId.get(w.movieId);
+    return {
+      id: w.movieId,
+      movieId: w.movieId,
+      count: w.count,
+      // cached runtime wins; the value stored when marking is the fallback
+      duration: m?.duration && m.duration > 0 ? m.duration : w.duration,
+      watchedAt: w.watchedAt,
+      ...meta(m, "movie"),
+    };
+  });
+
+  // only titles present in the cache, like the old $lookup did
+  const watchLater = later
+    .filter((wid) => byId.has(wid))
+    .map((wid) => {
+      const m = byId.get(wid)!;
+      return { id: wid, movieId: wid, watchLater: true, duration: m.duration, ...meta(m, "movie") };
+    });
+
+  res.json({
+    moviesWatched,
+    watchLater,
+    stats: { watchedCount: moviesWatched.length, watchLaterCount: watchLater.length },
+  });
 }

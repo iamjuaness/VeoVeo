@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowUp, WifiOff } from "lucide-react";
+import { ArrowUp, WifiOff, Loader2 } from "lucide-react";
+import { API_BASE_URL } from "../../utils/urls";
+
+// Render free tier sleeps after ~15 min without traffic: ping while the app is open
+const KEEPALIVE_MS = 10 * 60 * 1000;
+const SLOW_WAKE_MS = 2500;
 
 const TITLES: Record<string, string> = {
   "/home": "Películas",
@@ -10,11 +15,39 @@ const TITLES: Record<string, string> = {
   "/profile": "Perfil",
 };
 
-/** Route scroll reset, per-page title, offline banner and scroll-to-top button. */
+/** Route scroll reset, per-page title, offline banner, server wake-up/keep-alive and scroll-to-top button. */
 export function GlobalExtras() {
   const { pathname } = useLocation();
   const [online, setOnline] = useState(navigator.onLine);
   const [showTop, setShowTop] = useState(false);
+  const [waking, setWaking] = useState(false);
+
+  // Wake the API as soon as the app opens and keep it warm while the tab is visible
+  useEffect(() => {
+    let alive = true;
+    const ping = async (announce: boolean) => {
+      const slow = announce ? setTimeout(() => alive && setWaking(true), SLOW_WAKE_MS) : undefined;
+      try {
+        await fetch(`${API_BASE_URL}health`, { cache: "no-store" });
+      } catch {
+        // offline or still booting: the offline banner and the next ping cover it
+      } finally {
+        clearTimeout(slow);
+        if (alive) setWaking(false);
+      }
+    };
+    ping(true);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") ping(false);
+    }, KEEPALIVE_MS);
+    const onVisible = () => document.visibilityState === "visible" && ping(true);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -50,6 +83,15 @@ export function GlobalExtras() {
         >
           <WifiOff className="h-3.5 w-3.5" />
           Sin conexión. Algunas funciones no estarán disponibles.
+        </div>
+      )}
+      {online && waking && (
+        <div
+          role="status"
+          className="fixed top-0 inset-x-0 z-[60] flex items-center justify-center gap-2 bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Conectando con CineMate…
         </div>
       )}
       {showTop && (

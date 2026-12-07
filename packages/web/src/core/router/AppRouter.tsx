@@ -4,6 +4,7 @@ import { lazyWithRetry as lazy } from "../../shared/lib/lazyWithRetry";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { BottomNav } from "../../shared/components/layout/BottomNav";
 import { GlobalExtras } from "../../shared/components/layout/GlobalExtras";
+import { AchievementWatcher } from "../../features/stats/components/AchievementWatcher";
 import PrivateRoute from "../../shared/components/common/PrivateRoute.tsx";
 import { Loader2 } from "lucide-react";
 
@@ -123,6 +124,7 @@ export default function AppRouter() {
         </Routes>
         <BottomNav />
         <GlobalExtras />
+        <AchievementWatcher />
       </Suspense>
     </BrowserRouter>
   );

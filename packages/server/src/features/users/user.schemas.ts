@@ -23,5 +23,18 @@ export const loginSchema = object({
   }),
 });
 
+export const changePasswordSchema = object({
+  body: object({
+    currentPassword: string().nonempty("Current password is required"),
+    newPassword: string()
+      .nonempty("New password is required")
+      .min(8, "Min 8 chars")
+      .max(64, "Max 64 chars"),
+  }).refine((data) => data.currentPassword !== data.newPassword, {
+    path: ["newPassword"],
+    message: "New password must be different",
+  }),
+});
+
 export type RegisterInput = TypeOf<typeof registerSchema>["body"];
 export type LoginInput = TypeOf<typeof loginSchema>["body"];

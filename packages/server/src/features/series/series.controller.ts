@@ -86,7 +86,7 @@ export async function toggleSeriesWatchLater(req: Request, res: Response) {
 
   if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("seriesWatchLater");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   let newSeriesData;
@@ -118,146 +118,81 @@ export async function toggleSeriesWatchLater(req: Request, res: Response) {
 export async function getUserSeriesStatus(req: Request, res: Response) {
   const { id } = req;
 
-  const [result] = await User.aggregate([
-    { $match: { _id: new mongoose.Types.ObjectId(id) } },
-    {
-      $project: {
-        seriesWatched: 1,
-        seriesWatchLater: 1,
-      },
-    },
-    // 1. Enrich Watch Later (Strings)
-    {
-      $lookup: {
-        from: MediaCacheModel.collection.name,
-        localField: "seriesWatchLater",
-        foreignField: "id",
-        as: "watchLaterDetails",
-      },
-    },
-    // 2. Unwind seriesWatched (Objects)
-    {
-      $unwind: {
-        path: "$seriesWatched",
-        preserveNullAndEmptyArrays: true,
-      },
-    },
-    // 3. Lookup metadata for seriesWatched
-    {
-      $lookup: {
-        from: MediaCacheModel.collection.name,
-        localField: "seriesWatched.seriesId",
-        foreignField: "id",
-        as: "watchedDetails",
-      },
-    },
-    // 4. Merge
-    {
-      $addFields: {
-        seriesMeta: { $arrayElemAt: ["$watchedDetails", 0] },
-      },
-    },
-    // 5. Group back
-    {
-      $group: {
-        _id: "$_id",
-        watchLaterDetails: { $first: "$watchLaterDetails" },
-        seriesWatched: {
-          $push: {
-            $cond: [
-              { $ifNull: ["$seriesWatched.seriesId", false] },
-              {
-                id: "$seriesWatched.seriesId",
-                seriesId: "$seriesWatched.seriesId",
-                isCompleted: {
-                  $cond: [
-                    {
-                      $and: [
-                        { $ifNull: ["$seriesWatched.isCompleted", false] },
-                        {
-                          $or: [
-                            { $not: ["$seriesMeta.totalEpisodes"] },
-                            {
-                              $gte: [
-                                { $size: "$seriesWatched.episodes" },
-                                "$seriesMeta.totalEpisodes",
-                              ],
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    true,
-                    false,
-                  ],
-                },
-                episodes: "$seriesWatched.episodes",
+  // Two indexed queries ($in on MediaCache.id) instead of one $lookup per tracked series
+  // nested projection drops every subdocument _id: ~8k episodes for heavy users, none of them needed
+  const user = await User.findById(id)
+    .select(
+      "seriesWatchLater seriesWatched.seriesId seriesWatched.isCompleted " +
+        "seriesWatched.episodes.seasonNumber seriesWatched.episodes.episodeNumber " +
+        "seriesWatched.episodes.watchedAt seriesWatched.episodes.count",
+    )
+    .lean();
+  if (!user) return res.status(404).json({ message: "User not found" });
 
-                // Full Metadata
-                type: { $ifNull: ["$seriesMeta.type", "tvSeries"] },
-                title: { $ifNull: ["$seriesMeta.title", "Unknown Series"] },
-                year: "$seriesMeta.year",
-                endYear: "$seriesMeta.endYear",
-                genres: { $ifNull: ["$seriesMeta.genres", []] },
-                rating: "$seriesMeta.rating",
-                description: { $ifNull: ["$seriesMeta.description", ""] },
-                poster: { $ifNull: ["$seriesMeta.poster", ""] },
-                backdrop: { $ifNull: ["$seriesMeta.backdrop", ""] },
-                lastUpdated: "$seriesMeta.lastUpdated",
-                totalEpisodes: "$seriesMeta.totalEpisodes",
-                status: "$seriesMeta.status",
-              },
-              "$$REMOVE",
-            ],
-          },
-        },
-      },
-    },
-    {
-      $project: {
-        seriesWatched: 1,
-        seriesWatchLater: {
-          $map: {
-            input: "$watchLaterDetails",
-            as: "wl",
-            in: {
-              id: "$$wl.id",
-              seriesId: "$$wl.id",
-              watchLater: true,
+  const tracked = user.seriesWatched ?? [];
+  const later = user.seriesWatchLater ?? [];
+  const ids = [...new Set([...tracked.map((s) => s.seriesId), ...later])];
+  const metas = await MediaCacheModel.find({ id: { $in: ids } })
+    .select("id type title year endYear genres rating description poster backdrop duration totalEpisodes status lastUpdated")
+    .lean();
+  const byId = new Map(metas.map((m) => [m.id, m]));
 
-              // Full Metadata
-              type: { $ifNull: ["$$wl.type", "tvSeries"] },
-              title: "$$wl.title",
-              year: "$$wl.year",
-              endYear: "$$wl.endYear",
-              genres: { $ifNull: ["$$wl.genres", []] },
-              rating: "$$wl.rating",
-              description: { $ifNull: ["$$wl.description", ""] },
-              poster: "$$wl.poster",
-              backdrop: { $ifNull: ["$$wl.backdrop", ""] },
-              lastUpdated: "$$wl.lastUpdated",
-            },
-          },
-        },
-      },
-    },
-  ]);
+  const seriesWatched = tracked.map((w) => {
+    const m = byId.get(w.seriesId);
+    const episodes = w.episodes ?? [];
+    return {
+      id: w.seriesId,
+      seriesId: w.seriesId,
+      // a stored "completed" flag only holds while no new episodes were released
+      isCompleted: !!w.isCompleted && (!m?.totalEpisodes || episodes.length >= m.totalEpisodes),
+      episodes,
+      type: m?.type ?? "tvSeries",
+      title: m?.title ?? "Unknown Series",
+      year: m?.year,
+      endYear: m?.endYear,
+      genres: m?.genres ?? [],
+      rating: m?.rating,
+      description: m?.description ?? "",
+      poster: m?.poster ?? "",
+      backdrop: m?.backdrop ?? "",
+      lastUpdated: m?.lastUpdated,
+      totalEpisodes: m?.totalEpisodes,
+      duration: m?.duration ?? 0,
+      status: m?.status,
+    };
+  });
 
-  if (!result) return res.status(404).json({ message: "User not found" });
+  // only titles present in the cache, like the old $lookup did
+  const seriesWatchLater = later
+    .filter((sid) => byId.has(sid))
+    .map((sid) => {
+      const m = byId.get(sid)!;
+      return {
+        id: sid,
+        seriesId: sid,
+        watchLater: true,
+        type: m.type ?? "tvSeries",
+        title: m.title,
+        year: m.year,
+        endYear: m.endYear,
+        genres: m.genres ?? [],
+        rating: m.rating,
+        description: m.description ?? "",
+        poster: m.poster,
+        backdrop: m.backdrop ?? "",
+        lastUpdated: m.lastUpdated,
+      };
+    });
 
-  const response = {
-    seriesWatched: result.seriesWatched || [],
-    seriesWatchLater: result.seriesWatchLater || [],
+  res.json({
+    seriesWatched,
+    seriesWatchLater,
     stats: {
-      watchedCount:
-        result.seriesWatched?.filter((s: any) => s.isCompleted).length || 0,
-      inProgressCount:
-        result.seriesWatched?.filter((s: any) => !s.isCompleted).length || 0,
-      watchLaterCount: result.seriesWatchLater?.length || 0,
+      watchedCount: seriesWatched.filter((s) => s.isCompleted).length,
+      inProgressCount: seriesWatched.filter((s) => !s.isCompleted).length,
+      watchLaterCount: seriesWatchLater.length,
     },
-  };
-
-  res.json(response);
+  });
 }
 
 // POST /api/user/series/episodes/watched
@@ -270,7 +205,7 @@ export async function toggleEpisodeWatched(req: Request, res: Response) {
     return res.status(400).json({ message: "Invalid episode" });
   }
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("seriesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   // Cache series metadata
@@ -400,7 +335,7 @@ export async function markSeasonWatched(req: Request, res: Response) {
     return res.status(400).json({ message: "Invalid season" });
   }
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("seriesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   // Cache series metadata
@@ -504,7 +439,7 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
 
   if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("seriesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   // Cache series metadata
@@ -666,7 +601,7 @@ export async function getSeriesProgress(req: Request, res: Response) {
 
   if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
-  const user = await User.findById(userId);
+  const user = await User.findById(userId).select("seriesWatched").lean();
   if (!user) return res.status(404).json({ message: "User not found" });
 
   const seriesEntry = user.seriesWatched.find((s) => s.seriesId === seriesId);
@@ -697,7 +632,7 @@ export async function toggleSeriesCompleted(req: Request, res: Response) {
     return res.status(400).json({ message: "Invalid request" });
   }
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("seriesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   // Cache series metadata
@@ -746,7 +681,7 @@ export async function resetSeriesWatched(req: Request, res: Response) {
 
   if (!isId(seriesId)) return res.status(400).json({ message: "Invalid series" });
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).select("seriesWatched");
   if (!user) return res.status(404).json({ message: "User not found" });
 
   const seriesIndex = user.seriesWatched.findIndex(

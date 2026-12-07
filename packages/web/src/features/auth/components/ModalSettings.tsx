@@ -29,7 +29,10 @@ import {
   getUserProfile,
   updateUserProfile,
   updateUserSettings,
+  changePassword,
 } from "../../../shared/services/userService";
+import { useAuth } from "../hooks/useAuth";
+import { toast } from "sonner";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -47,6 +50,33 @@ export function ModalSettings({
   const [editingProfile, setEditingProfile] = useState<User>({ ...user });
   const [showAvatarGrid, setShowAvatarGrid] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const [pwd, setPwd] = useState({ current: "", next: "", confirm: "" });
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const pwdError =
+    pwd.next && pwd.next.length < 8
+      ? "Mínimo 8 caracteres"
+      : pwd.confirm && pwd.next !== pwd.confirm
+        ? "Las contraseñas no coinciden"
+        : pwd.next && pwd.next === pwd.current
+          ? "Debe ser distinta a la actual"
+          : "";
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pwdError || !pwd.current || !pwd.next || !pwd.confirm) return;
+    setPwdLoading(true);
+    try {
+      const tokens = await changePassword({ currentPassword: pwd.current, newPassword: pwd.next });
+      login(tokens.accessToken, tokens.refreshToken);
+      setPwd({ current: "", next: "", confirm: "" });
+      toast.success("Contraseña actualizada. Se cerró la sesión en tus otros dispositivos.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo cambiar la contraseña");
+    } finally {
+      setPwdLoading(false);
+    }
+  };
 
   // States for preferences
   const [notifications, setNotifications] = useState({
@@ -103,9 +133,11 @@ export function ModalSettings({
         selectedAvatar: editingProfile.avatar,
       });
       setUser(updated);
+      toast.success("Perfil actualizado");
       setOpen(false);
     } catch (error) {
       console.error("Error updating profile:", error);
+      toast.error("No se pudo actualizar el perfil");
     } finally {
       setLoading(false);
     }
@@ -123,8 +155,10 @@ export function ModalSettings({
         },
       });
       setUser(updated);
+      toast.success("Preferencias guardadas");
     } catch (error) {
       console.error("Error saving settings:", error);
+      toast.error("No se pudieron guardar las preferencias");
     } finally {
       setLoading(false);
     }
@@ -384,6 +418,35 @@ export function ModalSettings({
                 {loading ? "Guardando..." : "Guardar Privacidad"}
               </Button>
             </div>
+
+            <form onSubmit={handleChangePassword} className="space-y-3 border-t pt-4">
+              <div>
+                <p className="font-medium">Cambiar contraseña</p>
+                <p className="text-sm text-muted-foreground">
+                  Solo necesitas tu contraseña actual. Tus otros dispositivos tendrán que iniciar sesión de nuevo.
+                </p>
+              </div>
+              {/* hidden username helps password managers update the right entry */}
+              <input type="email" name="username" autoComplete="username" value={editingProfile.email ?? ""} readOnly hidden />
+              <div className="space-y-2">
+                <Label htmlFor="pwd-current">Contraseña actual</Label>
+                <Input id="pwd-current" type="password" autoComplete="current-password" value={pwd.current} onChange={(e) => setPwd({ ...pwd, current: e.target.value })} required />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="pwd-new">Nueva contraseña</Label>
+                  <Input id="pwd-new" type="password" autoComplete="new-password" minLength={8} maxLength={64} value={pwd.next} onChange={(e) => setPwd({ ...pwd, next: e.target.value })} required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="pwd-confirm">Confirmar nueva</Label>
+                  <Input id="pwd-confirm" type="password" autoComplete="new-password" value={pwd.confirm} onChange={(e) => setPwd({ ...pwd, confirm: e.target.value })} required />
+                </div>
+              </div>
+              {pwdError && <p className="text-sm text-destructive" role="alert">{pwdError}</p>}
+              <Button type="submit" variant="outline" className="w-full" disabled={pwdLoading || !!pwdError || !pwd.current || !pwd.next || !pwd.confirm}>
+                {pwdLoading ? "Cambiando..." : "Cambiar contraseña"}
+              </Button>
+            </form>
           </TabsContent>
 
           <TabsContent value="appearance" className="space-y-4 pt-4">

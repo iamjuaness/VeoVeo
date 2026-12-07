@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import type { User } from "@veoveo/shared";
 import { useState } from "react";
 import { login } from "../../movies/services/auth";
@@ -194,6 +195,12 @@ export function ModalLogin({
                   type="button"
                   variant="link"
                   className="p-0 h-auto text-xs font-semibold text-muted-foreground hover:text-primary hover:underline transition-colors"
+                  onClick={() =>
+                    toast.info(
+                      "Si recuerdas tu contraseña, cámbiala en Configuración › Privacidad. Si la olvidaste, pide al administrador que la restablezca.",
+                      { duration: 8000 },
+                    )
+                  }
                 >
                   ¿Olvidaste tu contraseña?
                 </Button>

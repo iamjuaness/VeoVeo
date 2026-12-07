@@ -133,3 +133,29 @@ export async function logout(req: Request, res: Response) {
   }
   return res.json({ message: "Logged out" });
 }
+
+// Changes the password knowing the current one (no email flow). Every other session is
+// revoked and this device gets a fresh pair of tokens so it stays logged in.
+export async function changePassword(req: Request, res: Response) {
+  const { currentPassword, newPassword } = req.body;
+  try {
+    const user = await User.findById(req.id).select("password email name selectedAvatar");
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const valid = await bcrypt.compare(currentPassword, user.password);
+    if (!valid) return res.status(400).json({ message: "La contraseña actual no es correcta" });
+
+    const tokens = tokensFor(user);
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: { password: await bcrypt.hash(newPassword, 10), refreshTokens: [hashToken(tokens.refreshToken)] },
+        $unset: { refreshToken: 1 },
+      },
+    );
+    return res.json({ message: "Password updated", ...tokens });
+  } catch (error) {
+    console.error("Error changing password:", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+}

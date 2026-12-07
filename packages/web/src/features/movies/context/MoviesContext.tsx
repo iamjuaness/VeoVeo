@@ -12,9 +12,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getUserMovieStatus } from "../services/movie";
 import type { Movie } from "../../../interfaces/Movie";
 import { useAuth } from "../../auth/hooks/useAuth";
-import { io, Socket } from "socket.io-client";
-import type { DefaultEventsMap } from "@socket.io/component-emitter";
-import { API_BASE_URL } from "../../../shared/utils/urls";
+import { acquireSocket, releaseSocket } from "../../../core/api/socket";
 import {
   fetchMoviesFromEndpoint,
   searchMovies,
@@ -39,6 +37,8 @@ interface MoviesContextType {
   loading: boolean;
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
   statsLoading: boolean;
+  /** Starts the catalog feed; called by the catalog page so other pages don't pay for it */
+  activateFeed: () => void;
   setStatsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   moviesByPage: Record<number, Movie[]>;
   moviesPerPage: number;
@@ -90,10 +90,6 @@ interface MoviesProviderProps {
 export function MoviesProvider({ children }: MoviesProviderProps) {
   const { user, accessToken } = useAuth();
   const queryClient = useQueryClient();
-  const socketRef = useRef<Socket<DefaultEventsMap, DefaultEventsMap> | null>(
-    null,
-  );
-  const ENDPOINT = API_BASE_URL;
 
   const [moviesByPage] = useState<Record<number, Movie[]>>({});
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -122,6 +118,8 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
   const [selectedGenre, setSelectedGenre] = useState<Genre>("All");
   const [genreMovies, setGenreMovies] = useState<Movie[]>([]);
   const isFetchingRef = useRef(false);
+  const [feedActive, setFeedActive] = useState(false);
+  const activateFeed = useCallback(() => setFeedActive(true), []);
   // a page change that arrives while a fetch is in flight is replayed when it ends
   const pendingFeedRef = useRef(false);
   const [feedTick, setFeedTick] = useState(0);
@@ -186,28 +184,21 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
 
   // Socket.IO for real-time invalidation
   useEffect(() => {
-    if (!user) return;
-    socketRef.current = io(ENDPOINT, { auth: (cb) => cb({ token: localStorage.getItem("accessToken") }) });
-    socketRef.current.on("connect", () => {
-      socketRef.current?.emit("join", String(user.id));
-    });
-
+    if (!user?.id) return;
+    const socket = acquireSocket();
     const refreshQuery = () =>
-      queryClient.invalidateQueries({
-        queryKey: ["userMovieStatus", user?.id],
-      });
-    socketRef.current.on("movies-watched", refreshQuery);
-    socketRef.current.on("movie-watched-updated", refreshQuery);
-    socketRef.current.on("watch-later-toggled", refreshQuery);
-
-    socketRef.current.on("connect_error", (err) => {
-      console.error("Error de conexión en socket:", err);
-    });
-
+      queryClient.invalidateQueries({ queryKey: ["userMovieStatus", user.id] });
+    const events = [
+      ["movies-watched", refreshQuery],
+      ["movie-watched-updated", refreshQuery],
+      ["watch-later-toggled", refreshQuery],
+    ] as const;
+    events.forEach(([e, fn]) => socket.on(e, fn));
     return () => {
-      socketRef.current?.disconnect();
+      events.forEach(([e, fn]) => socket.off(e, fn));
+      releaseSocket();
     };
-  }, [ENDPOINT, user, queryClient]);
+  }, [user?.id, queryClient]);
 
   // Syncing flags locally
   const syncMoviesFlags = useCallback(
@@ -297,7 +288,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
 
   // Pagination & Feed Loading
   useEffect(() => {
-    if (filterStatus !== "all" || activeSearchTerm || !hasMore) return;
+    if (!feedActive || filterStatus !== "all" || activeSearchTerm || !hasMore) return;
     if (isFetchingRef.current) {
       pendingFeedRef.current = true;
       return;
@@ -333,7 +324,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
           setFeedTick((t) => t + 1);
         }
       });
-  }, [currentPage, selectedGenre, activeSearchTerm, filterStatus, feedTick]); // Re-run feed fetch
+  }, [currentPage, selectedGenre, activeSearchTerm, filterStatus, feedTick, feedActive]); // Re-run feed fetch
 
   // Search logic
   const performSearch = async (query: string) => {
@@ -393,6 +384,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
       loading,
       setLoading,
       statsLoading,
+      activateFeed,
       setStatsLoading,
       moviesByPage,
       moviesPerPage,

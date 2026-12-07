@@ -141,12 +141,13 @@ export async function updateUserProfile(req: Request, res: Response) {
       update.name = name.trim();
     }
     if (email) {
-      if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
         return res.status(400).json({ message: "Invalid email" });
       }
-      const taken = await UserModel.exists({ email, _id: { $ne: id } });
+      const taken = await UserModel.exists({ email: normalized, _id: { $ne: id } });
       if (taken) return res.status(409).json({ message: "Email already registered" });
-      update.email = email;
+      update.email = normalized;
     }
     if (bio !== undefined) {
       if (typeof bio !== "string" || bio.length > 500) {

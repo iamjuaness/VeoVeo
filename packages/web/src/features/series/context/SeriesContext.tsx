@@ -12,9 +12,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getUserSeriesStatus } from "../services/series";
 import type { Series } from "../../../interfaces/Series";
 import { useAuth } from "../../auth/hooks/useAuth";
-import { io, Socket } from "socket.io-client";
-import type { DefaultEventsMap } from "@socket.io/component-emitter";
-import { API_BASE_URL } from "../../../shared/utils/urls";
+import { acquireSocket, releaseSocket } from "../../../core/api/socket";
 import {
   fetchSeriesFromEndpoint,
   searchSeries,
@@ -26,6 +24,7 @@ import {
   resetSeriesWatchedApi,
 } from "../services/series";
 import type { Genre } from "../../../shared/lib/genres";
+import { seasonToNumber } from "../utils/specials";
 
 interface SeriesContextType {
   series: Series[];
@@ -39,6 +38,8 @@ interface SeriesContextType {
   loading: boolean;
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
   statsLoading: boolean;
+  /** Starts the catalog feed; called by the catalog page so other pages don't pay for it */
+  activateFeed: () => void;
   setStatsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   seriesPerPage: number;
   nextPageToken?: string;
@@ -94,10 +95,6 @@ interface SeriesProviderProps {
 export function SeriesProvider({ children }: SeriesProviderProps) {
   const { user, accessToken } = useAuth();
   const queryClient = useQueryClient();
-  const socketRef = useRef<Socket<DefaultEventsMap, DefaultEventsMap> | null>(
-    null,
-  );
-  const ENDPOINT = API_BASE_URL;
 
   const [series, setSeries] = useState<Series[]>([]);
   const [totalPages, setTotalPages] = useState(1);
@@ -124,6 +121,8 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
     Record<string, boolean>
   >({});
   const isFetchingRef = useRef(false);
+  const [feedActive, setFeedActive] = useState(false);
+  const activateFeed = useCallback(() => setFeedActive(true), []);
   // a page change that arrives while a fetch is in flight is replayed when it ends
   const pendingFeedRef = useRef(false);
   const [feedTick, setFeedTick] = useState(0);
@@ -204,30 +203,23 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
 
   // Socket.IO sync
   useEffect(() => {
-    if (!user) return;
-    socketRef.current = io(ENDPOINT, { auth: (cb) => cb({ token: localStorage.getItem("accessToken") }) });
-    socketRef.current.on("connect", () => {
-      socketRef.current?.emit("join", String(user.id));
-    });
-
+    if (!user?.id) return;
+    const socket = acquireSocket();
     const refreshQuery = () =>
-      queryClient.invalidateQueries({
-        queryKey: ["userSeriesStatus", user?.id],
-      });
-    socketRef.current.on("series-watch-later-toggled", refreshQuery);
-    socketRef.current.on("series-marked-watched", refreshQuery);
-    socketRef.current.on("series-season-marked", refreshQuery);
-    socketRef.current.on("series-completed-toggled", refreshQuery);
-    socketRef.current.on("episode-watched-toggled", refreshQuery);
-
-    socketRef.current.on("connect_error", (err) => {
-      console.error("Error de conexión en socket:", err);
-    });
-
+      queryClient.invalidateQueries({ queryKey: ["userSeriesStatus", user.id] });
+    const events = [
+      ["series-watch-later-toggled", refreshQuery],
+      ["series-marked-watched", refreshQuery],
+      ["series-season-marked", refreshQuery],
+      ["series-completed-toggled", refreshQuery],
+      ["episode-watched-toggled", refreshQuery],
+    ] as const;
+    events.forEach(([e, fn]) => socket.on(e, fn));
     return () => {
-      socketRef.current?.disconnect();
+      events.forEach(([e, fn]) => socket.off(e, fn));
+      releaseSocket();
     };
-  }, [ENDPOINT, user, queryClient]);
+  }, [user?.id, queryClient]);
 
   const syncSeriesFlags = useCallback(
     (baseSeries: Series[]) => {
@@ -260,10 +252,12 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
       }
       const seriesDetail = await getSeriesDetailById(id);
       const seasons =
-        seriesDetail.seasons?.map((season: any) => ({
-          seasonNumber: Number(season.season),
-          episodeCount: season.episodeCount || 0,
-        })) || [];
+        seriesDetail.seasons
+          ?.map((season: any) => ({
+            seasonNumber: seasonToNumber(season.season),
+            episodeCount: season.episodeCount || 0,
+          }))
+          .filter((s: any) => s.seasonNumber > 0) || [];
       return markAllEpisodesWatchedApi({ seriesId: id, seasons });
     },
     onMutate: (id) => setProcessingSeries((prev) => ({ ...prev, [id]: true })),
@@ -307,7 +301,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
 
   // Pagination & Loading
   useEffect(() => {
-    if (filterStatus !== "all" || activeSearchTerm || !hasMore) return;
+    if (!feedActive || filterStatus !== "all" || activeSearchTerm || !hasMore) return;
     if (isFetchingRef.current) {
       pendingFeedRef.current = true;
       return;
@@ -343,7 +337,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
           setFeedTick((t) => t + 1);
         }
       });
-  }, [currentPage, activeSearchTerm, filterStatus, feedTick]);
+  }, [currentPage, activeSearchTerm, filterStatus, feedTick, feedActive]);
 
   // Search logic
   const performSearch = async (query: string) => {
@@ -404,6 +398,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
       loading,
       setLoading,
       statsLoading,
+      activateFeed,
       setStatsLoading,
       seriesPerPage,
       nextPageToken,

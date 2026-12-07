@@ -1,6 +1,8 @@
 import {
   Sheet,
   SheetContent,
+  SheetTitle,
+  SheetDescription,
   SheetTrigger,
 } from "../../../shared/components/ui/sheet";
 import {
@@ -23,12 +25,14 @@ import { Switch } from "../../../shared/components/ui/switch";
 import { Separator } from "../../../shared/components/ui/separator";
 import { predefinedAvatars } from "../../../shared/components/common/PredefinedAvatars";
 import { ModalSettings } from "./ModalSettings";
+import { useGamification } from "../../stats/hooks/useGamification";
+import { levelTitle } from "../../../shared/utils/gamification";
 import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
 
-const APP_VERSION = "2.8.5"; // Update this when releasing new versions
+const APP_VERSION = "2.9.0"; // Update this when releasing new versions
 
 interface UserMenuProps {
   open: boolean;
@@ -38,6 +42,7 @@ interface UserMenuProps {
 export function UserMenu({ open, setOpen }: UserMenuProps) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
+  const { game } = useGamification();
   const userAvatarObj =
     predefinedAvatars.find((a) => a.id === user?.avatar) ||
     predefinedAvatars[0];
@@ -88,6 +93,8 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
         side="right"
         className="w-80 p-0 border-l border-border/50 bg-background/95 backdrop-blur-xl"
       >
+        <SheetTitle className="sr-only">Menú de usuario</SheetTitle>
+        <SheetDescription className="sr-only">Cuenta, preferencias y sesión</SheetDescription>
         {/* Header con gradiente */}
         <div className="relative h-40 bg-linear-to-br from-primary/20 via-primary/10 to-background p-6 flex flex-col justify-end">
           <div className="absolute top-0 right-0 p-4 opacity-20">
@@ -108,6 +115,9 @@ export function UserMenu({ open, setOpen }: UserMenuProps) {
             <div className="flex flex-col text-left">
               <h3 className="font-bold text-lg leading-none">{user.name}</h3>
               <p className="text-sm text-muted-foreground mt-1">{user.email}</p>
+              <span className="mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+                Nv. {game.level} · {levelTitle(game.level)}
+              </span>
             </div>
           </div>
         </div>

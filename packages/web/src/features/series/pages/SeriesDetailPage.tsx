@@ -420,7 +420,7 @@ export default function SeriesDetailPage() {
                     variant="outline"
                     size="lg"
                     onClick={toggleWatchLater}
-                    disabled={!user || isWatched || isProcessing}
+                    disabled={!user || isWatched || seriesInProgressList.some((s) => s.id === id) || isProcessing}
                     className={`gap-2 backdrop-blur-md shadow-xl transition-all ${
                       watchLater
                         ? "bg-blue-600 border-blue-600 text-white hover:bg-blue-700"

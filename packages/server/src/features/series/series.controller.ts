@@ -80,6 +80,11 @@ async function getEnrichedSeriesWatchLater(seriesId: string) {
 
 // POST /api/user/series/watch-later
 // Body: { seriesId: string }
+// Starting a series takes it out of "pendiente": the progress/watched badges take over
+function leaveWatchLater(userId: unknown, seriesId: string) {
+  return User.updateOne({ _id: userId }, { $pull: { seriesWatchLater: seriesId } });
+}
+
 export async function toggleSeriesWatchLater(req: Request, res: Response) {
   const { id } = req;
   const { seriesId } = req.body;
@@ -162,9 +167,10 @@ export async function getUserSeriesStatus(req: Request, res: Response) {
     };
   });
 
-  // only titles present in the cache, like the old $lookup did
+  // only titles present in the cache, like the old $lookup did; started series are no longer "pendiente"
+  const trackedIds = new Set(tracked.map((s) => s.seriesId));
   const seriesWatchLater = later
-    .filter((sid) => byId.has(sid))
+    .filter((sid) => byId.has(sid) && !trackedIds.has(sid))
     .map((sid) => {
       const m = byId.get(sid)!;
       return {
@@ -258,6 +264,7 @@ export async function toggleEpisodeWatched(req: Request, res: Response) {
 
   user.markModified("seriesWatched");
   await user.save();
+  if (user.seriesWatched.some((s) => s.seriesId === seriesId)) await leaveWatchLater(id, seriesId);
 
   const enrichedSeries = await getEnrichedSeriesWatched(id, seriesId);
 
@@ -419,6 +426,7 @@ export async function markSeasonWatched(req: Request, res: Response) {
 
     user.markModified("seriesWatched");
     await user.save();
+    await leaveWatchLater(id, seriesId);
 
     const enrichedSeries = await getEnrichedSeriesWatched(id, seriesId);
 
@@ -583,6 +591,7 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
     console.error("[MarkAll] Error saving user seriesWatched:", error);
     return res.status(500).json({ message: "Error saving progress" });
   }
+  await leaveWatchLater(id, seriesId);
 
   const enrichedSeries = await getEnrichedSeriesWatched(id, seriesId);
 
@@ -664,6 +673,7 @@ export async function toggleSeriesCompleted(req: Request, res: Response) {
 
   user.markModified("seriesWatched");
   await user.save();
+  if (isCompleted) await leaveWatchLater(id, seriesId);
 
   io.to(String(id)).emit("series-completed-toggled", {
     seriesId,

@@ -80,11 +80,11 @@ export const AddToListModal: React.FC<AddToListModalProps> = ({
 
       toast.success(`Añadido a "${list.title}"`);
       // Update local state
-      setLists(
-        lists.map((l) =>
-          l._id === list._id || l.id === list.id
-            ? { ...l, items: updatedItems }
-            : l,
+      // compare one resolved key: lists carry _id or id, and undefined === undefined matched every list
+      const listKey = list._id || list.id;
+      setLists((prev) =>
+        prev.map((l) =>
+          (l._id || l.id) === listKey ? { ...l, items: updatedItems } : l,
         ),
       );
     } catch {

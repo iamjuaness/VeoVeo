@@ -44,7 +44,7 @@ import {
   ShieldCheck,
   Eraser,
 } from "lucide-react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { UserMenu } from "../../auth/components/UserMenu";
 import { Theme } from "../../../shared/components/layout/Theme";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
@@ -80,6 +80,9 @@ export default function SocialPage() {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  // Tab lives in the URL so "back" from a list (or any detail) returns to the same tab
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") || "friends";
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
@@ -229,7 +232,11 @@ export default function SocialPage() {
 
       <main className="container mx-auto px-4 pt-28 pb-28 lg:pb-8">
         <div className="max-w-5xl mx-auto space-y-8">
-          <Tabs defaultValue="friends" className="w-full">
+          <Tabs
+            value={activeTab}
+            onValueChange={(tab) => setSearchParams({ tab }, { replace: true })}
+            className="w-full"
+          >
             <div className="flex overflow-x-auto pb-2 mb-8 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0">
               <TabsList className="inline-flex h-12 items-center justify-start rounded-xl bg-muted/30 p-1 text-muted-foreground w-full sm:w-auto min-w-max">
                 <TabsTrigger

@@ -13,7 +13,7 @@
   Trophy,
 } from "lucide-react";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import html2canvas from "html2canvas-pro";
 import { Button } from "../../../shared/components/ui/button";
 import {
   Card,
@@ -401,38 +401,6 @@ export default function StatsPage() {
         useCORS: true,
         logging: false,
         backgroundColor: "#000000",
-        onclone: (clonedDoc) => {
-          // Replace all oklch and oklab colors with fallback hex colors
-          const allElements = clonedDoc.querySelectorAll("*");
-          allElements.forEach((el) => {
-            const htmlEl = el as HTMLElement;
-            const computedStyle = window.getComputedStyle(htmlEl);
-
-            // Replace background colors
-            if (
-              computedStyle.backgroundColor?.includes("oklch") ||
-              computedStyle.backgroundColor?.includes("oklab")
-            ) {
-              htmlEl.style.backgroundColor = "#0a0a0a";
-            }
-
-            // Replace text colors
-            if (
-              computedStyle.color?.includes("oklch") ||
-              computedStyle.color?.includes("oklab")
-            ) {
-              htmlEl.style.color = "#ffffff";
-            }
-
-            // Replace border colors
-            if (
-              computedStyle.borderColor?.includes("oklch") ||
-              computedStyle.borderColor?.includes("oklab")
-            ) {
-              htmlEl.style.borderColor = "#27272a";
-            }
-          });
-        },
       });
 
       const imgData = canvas.toDataURL("image/jpeg", 0.85);

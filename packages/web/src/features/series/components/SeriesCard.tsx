@@ -188,7 +188,7 @@ export const SeriesCard = memo(function SeriesCard({
             variant={series.watchLater ? "default" : "outline"}
             size="sm"
             onClick={handleToggleWatchLater}
-            disabled={watched || isProcessing}
+            disabled={watched || inProgress || isProcessing}
             className={`h-8 w-8 p-0 shrink-0 transition-colors ${
               series.watchLater
                 ? "bg-blue-600 hover:bg-blue-700 text-white"

@@ -81,7 +81,7 @@ export default function ListDetailPage() {
     try {
       await deleteList(list._id || list.id || "");
       toast.success("Lista eliminada");
-      navigate("/social");
+      navigate("/social?tab=lists", { replace: true });
     } catch {
       toast.error("Error al eliminar la lista");
     }

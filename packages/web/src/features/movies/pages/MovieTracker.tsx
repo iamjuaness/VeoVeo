@@ -33,7 +33,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/components/ui/select";
-import { VirtuosoGrid } from "react-virtuoso";
+import { VirtuosoGrid, type GridStateSnapshot } from "react-virtuoso";
+
+// Grid measurements survive route changes so coming back from a detail page can restore the scroll
+let gridSnapshot: GridStateSnapshot | null = null;
 import { NotificationCenter } from "../../social/components/NotificationCenter";
 import { useGenreMovies } from "../hooks/useGenreMovies";
 import { SliderSkeleton } from "../components/SliderSkeleton";
@@ -203,7 +206,11 @@ export default function MovieTracker() {
     activeSearchTerm,
   ]);
 
+  // Clear the search only when the tab changes, not on remount (coming back from a detail page)
+  const prevFilterRef = useRef(filterStatus);
   useEffect(() => {
+    if (prevFilterRef.current === filterStatus) return;
+    prevFilterRef.current = filterStatus;
     clearSearch();
   }, [filterStatus]);
 
@@ -257,9 +264,12 @@ export default function MovieTracker() {
 
   useEffect(() => {
     let debounceTimer: ReturnType<typeof setTimeout>;
+    // On unmount the next page is already rendered and window.scrollY is clamped, so keep the last real value
+    let lastY = window.scrollY;
 
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
+      lastY = currentScrollY;
       setShowScrollSearch(currentScrollY > 700);
 
       // Debounce saving scroll position
@@ -273,10 +283,9 @@ export default function MovieTracker() {
     return () => {
       clearTimeout(debounceTimer);
       window.removeEventListener("scroll", handleScroll);
-      const currentScrollY = window.scrollY;
-      if (currentScrollY > 0) {
-        setLastScrollPosition(currentScrollY);
-        localStorage.setItem("moviesLastScroll", currentScrollY.toString());
+      if (lastY > 0) {
+        setLastScrollPosition(lastY);
+        localStorage.setItem("moviesLastScroll", lastY.toString());
       }
     };
   }, [setLastScrollPosition]);
@@ -440,7 +449,7 @@ export default function MovieTracker() {
       {/* Barra de búsqueda flotante */}
       {showFloatingSearch && (
         <div className="fixed top-20 left-4 right-4 z-40 max-w-2xl mx-auto animate-in slide-in-from-top-2 duration-300">
-          <div className="relative bg-background/95 backdrop-blur-xl rounded-2xl flex items-center px-4 py-3 gap-3 shadow-2xl border border-border/50">
+          <div className="flex items-center gap-2 [&_input]:bg-background [&_input]:shadow-lg">
             {/* Barra de búsqueda ocupando todo el espacio posible menos el botón cerrar */}
             <MovieSearchBar
               searchTerm={searchTerm}
@@ -455,7 +464,7 @@ export default function MovieTracker() {
               size="icon"
               onClick={() => setShowFloatingSearch(false)}
               aria-label="Cerrar búsqueda"
-              className="shrink-0 hover:bg-destructive/10 hover:text-destructive rounded-full h-10 w-10"
+              className="shrink-0 bg-background border shadow-lg hover:bg-destructive/10 hover:text-destructive rounded-full h-11 w-11"
             >
               <span className="text-lg">✕</span>
             </Button>
@@ -667,6 +676,8 @@ export default function MovieTracker() {
             <div className="min-h-screen">
               <VirtuosoGrid
                 useWindowScroll
+                restoreStateFrom={gridSnapshot}
+                stateChanged={(state) => (gridSnapshot = state)}
                 data={filteredMoviesToDisplay}
                 totalCount={filteredMoviesToDisplay.length}
                 overscan={1200}

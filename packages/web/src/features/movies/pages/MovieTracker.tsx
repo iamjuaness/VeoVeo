@@ -43,6 +43,7 @@ let gridSnapshot: GridStateSnapshot | null = null;
 import { NotificationCenter } from "../../social/components/NotificationCenter";
 import { useGenreMovies } from "../hooks/useGenreMovies";
 import { SliderSkeleton } from "../components/SliderSkeleton";
+import { Recommendations } from "../components/Recommendations";
 import { MovieCardSkeleton } from "../components/MovieCardSkeleton";
 
 export default function MovieTracker() {
@@ -538,6 +539,13 @@ export default function MovieTracker() {
 
         {/* Grid de películas */}
         <main className="container mx-auto px-4 py-6 sm:py-8 pb-28 lg:pb-8">
+          {user && !activeSearchTerm && (
+            <Recommendations
+              kind="movie"
+              watched={moviesWatchedList}
+              exclude={[...moviesWatchedList, ...moviesWatchLaterList].map((m) => m.id)}
+            />
+          )}
           {/* Selector de género y filtros mejorados */}
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 lg:mb-8 lg:sticky lg:top-[72px] z-30 bg-background/80 backdrop-blur-md p-4 rounded-xl border shadow-sm transition-all duration-300">
             <div className="flex items-center gap-2">

@@ -34,6 +34,7 @@ import { useAuth } from "../../auth/hooks/useAuth";
 import { useSeries } from "../context/SeriesContext";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
 import { SliderSkeleton } from "../../movies/components/SliderSkeleton";
+import { Recommendations } from "../../movies/components/Recommendations";
 import { SeriesCardSkeleton } from "../components/SeriesCardSkeleton";
 
 
@@ -472,6 +473,13 @@ export default function SeriesTracker() {
       <div className="pt-18">
         {/* Main Content */}
         <main className="container mx-auto px-4 pt-4 sm:pt-6 pb-28 lg:pb-8">
+          {user && !activeSearchTerm && (
+            <Recommendations
+              kind="series"
+              watched={seriesWatchedList}
+              exclude={[...seriesWatchedList, ...seriesWatchLaterList].map((s) => s.id)}
+            />
+          )}
           {/* Featured Slider */}
           {(loading && series.length === 0) ? (
             <SliderSkeleton />

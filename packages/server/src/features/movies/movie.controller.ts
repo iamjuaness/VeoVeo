@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import User from "../users/user.model.js";
 import MediaCacheModel from "../media/media.model.js";
 import { io } from "../../app.js";
-import { ensureMediaInCache, enrichMediaList } from "../media/media.service.js";
+import { ensureMediaInCache, enrichMediaList, refreshStaleInBackground } from "../media/media.service.js";
 
 // Función helper para obtener película enriquecida por ID
 async function getEnrichedWatchedMovie(
@@ -218,6 +218,7 @@ export async function getUserMovieStatus(req: Request, res: Response) {
     .select("id type title year genres rating description poster backdrop duration lastUpdated")
     .lean();
   const byId = new Map(metas.map((m) => [m.id, m]));
+  refreshStaleInBackground(ids, byId);
 
   const meta = (m: any, fallbackType: string) => ({
     type: m?.type ?? fallbackType,

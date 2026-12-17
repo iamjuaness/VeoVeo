@@ -1,7 +1,28 @@
 import MediaCacheModel, { IMediaCache } from "./media.model.js";
-import { tiffaraGet, TTL } from "../../core/http/tiffara.js";
+import { tiffaraGet, tiffaraBatchTitles, TTL } from "../../core/http/tiffara.js";
 
-const STALE_MS = 30 * 24 * 60 * 60 * 1000;
+// rating and poster drift over time: cached titles older than this are refetched
+const STALE_MS = 7 * 24 * 60 * 60 * 1000;
+// shortcut: one read refreshes at most this many titles; heavy libraries catch up over a few visits
+const MAX_REFRESH = 50;
+
+// API title -> MediaCache fields (totalEpisodes/status are owned by the series controller)
+const toCacheFields = (data: any) => ({
+  type: data.type,
+  title: data.primaryTitle || data.originalTitle || "Unknown Title",
+  year: data.startYear || 0,
+  endYear: data.endYear,
+  genres: data.genres || [],
+  rating: data.rating?.aggregateRating || 0,
+  description: data.plot || "",
+  poster: data.primaryImage?.url || "",
+  backdrop: data.primaryImage?.url || "",
+  duration: data.runtimeSeconds || 0,
+  lastUpdated: new Date(),
+});
+
+const isStale = (m?: { lastUpdated?: Date | string } | null) =>
+  !m?.lastUpdated || Date.now() - new Date(m.lastUpdated).getTime() >= STALE_MS;
 
 /**
  * Ensures a single media item is in the cache.
@@ -15,32 +36,17 @@ export async function ensureMediaInCache(
 
   // Try to find in cache first
   const cached = await MediaCacheModel.findOne({ id });
-  if (cached && Date.now() - new Date(cached.lastUpdated).getTime() < STALE_MS) return cached;
+  if (cached && !isStale(cached)) return cached;
 
   try {
     const data = await tiffaraGet(`/titles/${encodeURIComponent(id)}`, TTL.title);
     if (!data) return null;
 
     // upsert: two concurrent requests for the same title must not hit the unique index.
-    // $set also refreshes entries older than STALE_MS (rating, poster, endYear change over time).
+    // $set also refreshes stale entries (rating, poster, endYear change over time).
     return await MediaCacheModel.findOneAndUpdate(
       { id: data.id },
-      {
-        $set: {
-          type: data.type,
-          title: data.primaryTitle || data.originalTitle || "Unknown Title",
-          year: data.startYear || 0,
-          endYear: data.endYear,
-          genres: data.genres || [],
-          rating: data.rating?.aggregateRating || 0,
-          description: data.plot || "",
-          poster: data.primaryImage?.url || "",
-          backdrop: data.primaryImage?.url || "",
-          duration: data.runtimeSeconds || 0,
-          lastUpdated: new Date(),
-        },
-        $setOnInsert: { id: data.id },
-      },
+      { $set: toCacheFields(data), $setOnInsert: { id: data.id } },
       { upsert: true, new: true },
     );
   } catch (error) {
@@ -49,6 +55,36 @@ export async function ensureMediaInCache(
     console.error(`Exception while fetching/caching media ${id}:`, error);
     return null;
   }
+}
+
+/** Fetches the given titles with batchGet and upserts them into MediaCache. Returns how many were saved. */
+export async function refreshMediaCache(ids: string[]): Promise<number> {
+  const titles = await tiffaraBatchTitles(ids);
+  if (!titles.length) return 0;
+  await MediaCacheModel.bulkWrite(
+    titles.map((t) => ({
+      updateOne: {
+        filter: { id: t.id },
+        update: { $set: toCacheFields(t), $setOnInsert: { id: t.id } },
+        upsert: true,
+      },
+    })),
+    { ordered: false },
+  );
+  return titles.length;
+}
+
+/**
+ * Fire-and-forget: refetches ids that are missing from `cached` or stale, so the next read has
+ * fresh posters/ratings. Never blocks or fails the current request.
+ */
+export function refreshStaleInBackground(
+  ids: string[],
+  cached: Map<string, { lastUpdated?: Date | string }>,
+): void {
+  const todo = [...new Set(ids)].filter((id) => id && isStale(cached.get(id))).slice(0, MAX_REFRESH);
+  if (!todo.length) return;
+  refreshMediaCache(todo).catch((err) => console.error("refreshStaleInBackground:", err));
 }
 
 

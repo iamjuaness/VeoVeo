@@ -8,7 +8,7 @@ import {
   getSeasonEpisodesInternal,
   getAllEpisodesInternal,
 } from "./imdb-series.controller.js";
-import { ensureMediaInCache, enrichMediaList } from "../media/media.service.js";
+import { ensureMediaInCache, enrichMediaList, refreshStaleInBackground } from "../media/media.service.js";
 
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 32;
 const isPosInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10000;
@@ -141,6 +141,7 @@ export async function getUserSeriesStatus(req: Request, res: Response) {
     .select("id type title year endYear genres rating description poster backdrop duration totalEpisodes status lastUpdated")
     .lean();
   const byId = new Map(metas.map((m) => [m.id, m]));
+  refreshStaleInBackground(ids, byId);
 
   const seriesWatched = tracked.map((w) => {
     const m = byId.get(w.seriesId);

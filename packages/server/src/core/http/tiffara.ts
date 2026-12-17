@@ -46,6 +46,44 @@ export async function tiffaraGet<T = any>(
   return (await p) as T | null;
 }
 
+const BATCH_SIZE = 5; // API limit for /titles:batchGet
+const BATCH_PARALLEL = 4;
+const titlePath = (id: string) => `/titles/${encodeURIComponent(id)}`;
+
+/**
+ * Fetches many titles with /titles:batchGet (5 ids per call) instead of one /titles/{id} each.
+ * Each title is cached under its single-title path, so tiffaraGet(`/titles/${id}`) hits it too.
+ * Returns the titles found, in input order; unknown ids are skipped.
+ */
+export async function tiffaraBatchTitles(ids: string[], ttlMs: number = TTL.title): Promise<any[]> {
+  const unique = [...new Set(ids.filter((id) => typeof id === "string" && id.trim()))];
+  const missing = unique.filter((id) => !isCached(titlePath(id), ttlMs));
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < missing.length; i += BATCH_SIZE) chunks.push(missing.slice(i, i + BATCH_SIZE));
+
+  for (let i = 0; i < chunks.length; i += BATCH_PARALLEL) {
+    await Promise.all(
+      chunks.slice(i, i + BATCH_PARALLEL).map(async (chunk) => {
+        const qs = chunk.map((id) => `titleIds=${encodeURIComponent(id)}`).join("&");
+        try {
+          const res = await fetch(`${BASE_URL}/titles:batchGet?${qs}`, { signal: AbortSignal.timeout(10000) });
+          if (!res.ok) return console.error(`tiffara batchGet: ${res.status} ${res.statusText}`);
+          const data = await res.json();
+          for (const t of data?.titles ?? []) {
+            if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
+            cache.set(titlePath(t.id), { at: Date.now(), data: t });
+          }
+        } catch (err) {
+          console.error("tiffara batchGet:", err);
+        }
+      }),
+    );
+  }
+
+  return unique.map((id) => cache.get(titlePath(id))?.data).filter(Boolean);
+}
+
 export function clearTiffaraCache() {
   cache.clear();
 }

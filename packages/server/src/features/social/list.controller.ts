@@ -4,23 +4,27 @@ import UserModel from "../users/user.model.js";
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import MediaCacheModel from "../media/media.model.js";
-import { ensureMediaInCache } from "../media/media.service.js";
+import { refreshMediaCache, refreshStaleInBackground } from "../media/media.service.js";
 
 const MAX_ITEMS = 500;
-// shortcut: uncached titles are fetched from the API at most this many per request; the rest show up on later visits
+// shortcut: uncached titles are fetched synchronously at most this many per request; the rest show up on later visits
 const MAX_FETCH = 20;
 
-// Adds runtime (seconds) to each item, and a poster when the item has none, from the media cache
+// Adds runtime (seconds) to each item and a fresh poster from the media cache; stale entries refresh in background
 async function withDurations(obj: any) {
   const ids: string[] = [...new Set<string>(obj.items.map((it: any) => it.mediaId))];
-  const docs = await MediaCacheModel.find({ id: { $in: ids } }, { id: 1, duration: 1, poster: 1 }).lean();
-  const meta = new Map<string, { duration: number; poster: string }>(docs.map((d) => [d.id, d]));
-  const missing = ids.filter((id) => !meta.has(id)).slice(0, MAX_FETCH);
-  const fetched = await Promise.all(missing.map((id) => ensureMediaInCache(id).catch(() => null)));
-  fetched.forEach((d) => d && meta.set(d.id, d));
+  const fields = { id: 1, duration: 1, poster: 1, lastUpdated: 1 };
+  let docs = await MediaCacheModel.find({ id: { $in: ids } }, fields).lean();
+  const have = new Set(docs.map((d) => d.id));
+  const missing = ids.filter((id) => !have.has(id)).slice(0, MAX_FETCH);
+  if (missing.length && (await refreshMediaCache(missing).catch(() => 0))) {
+    docs = docs.concat(await MediaCacheModel.find({ id: { $in: missing } }, fields).lean());
+  }
+  const meta = new Map(docs.map((d) => [d.id, d]));
+  refreshStaleInBackground(ids, meta);
   obj.items = obj.items.map((it: any) => {
     const m = meta.get(it.mediaId);
-    return { ...it, duration: m?.duration || 0, mediaPoster: it.mediaPoster || m?.poster || undefined };
+    return { ...it, duration: m?.duration || 0, mediaPoster: m?.poster || it.mediaPoster || undefined };
   });
   return obj;
 }

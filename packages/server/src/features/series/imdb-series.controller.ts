@@ -5,7 +5,7 @@ import { fetchMoviesBatchRaw } from "../movies/imdb.controller.js";
 // tiffara serves movies and series from the same /titles endpoint
 export async function fetchSeriesBatchRaw(
   ids: string[] | undefined | null,
-  options?: { concurrentRequests?: number; delayMs?: number },
+  options?: unknown,
 ) {
   return fetchMoviesBatchRaw(ids, options);
 }

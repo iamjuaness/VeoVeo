@@ -3,8 +3,27 @@ import CustomListModel from "./list.model.js";
 import UserModel from "../users/user.model.js";
 import crypto from "node:crypto";
 import mongoose from "mongoose";
+import MediaCacheModel from "../media/media.model.js";
+import { ensureMediaInCache } from "../media/media.service.js";
 
 const MAX_ITEMS = 500;
+// shortcut: uncached titles are fetched from the API at most this many per request; the rest show up on later visits
+const MAX_FETCH = 20;
+
+// Adds runtime (seconds) to each item, and a poster when the item has none, from the media cache
+async function withDurations(obj: any) {
+  const ids: string[] = [...new Set<string>(obj.items.map((it: any) => it.mediaId))];
+  const docs = await MediaCacheModel.find({ id: { $in: ids } }, { id: 1, duration: 1, poster: 1 }).lean();
+  const meta = new Map<string, { duration: number; poster: string }>(docs.map((d) => [d.id, d]));
+  const missing = ids.filter((id) => !meta.has(id)).slice(0, MAX_FETCH);
+  const fetched = await Promise.all(missing.map((id) => ensureMediaInCache(id).catch(() => null)));
+  fetched.forEach((d) => d && meta.set(d.id, d));
+  obj.items = obj.items.map((it: any) => {
+    const m = meta.get(it.mediaId);
+    return { ...it, duration: m?.duration || 0, mediaPoster: it.mediaPoster || m?.poster || undefined };
+  });
+  return obj;
+}
 
 // Returns a clean items array or null when the input is malformed
 function cleanItems(items: unknown) {
@@ -113,7 +132,7 @@ export const getListById = async (req: Request, res: Response) => {
       return res.status(403).json({ message: "Private list" });
     }
 
-    res.json(present(list, isOwner));
+    res.json(await withDurations(present(list, isOwner)));
   } catch (error) {
     console.error("Error in getListById:", error);
     res.status(500).json({ message: "Error fetching list" });

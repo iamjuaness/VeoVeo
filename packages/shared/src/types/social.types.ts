@@ -70,6 +70,8 @@ export interface CustomListItem {
   mediaTitle?: string;
   mediaPoster?: string;
   addedAt: Date | string;
+  /** Runtime in seconds (movie) or per episode (series); only on GET /lists/:id */
+  duration?: number;
 }
 
 export interface CustomList {

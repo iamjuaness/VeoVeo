@@ -476,8 +476,8 @@ export default function SeriesTracker() {
           {user && !activeSearchTerm && (
             <Recommendations
               kind="series"
-              watched={seriesWatchedList}
-              exclude={[...seriesWatchedList, ...seriesWatchLaterList].map((s) => s.id)}
+              watched={[...seriesWatchedList, ...seriesInProgressList]}
+              exclude={[...seriesWatchedList, ...seriesInProgressList, ...seriesWatchLaterList].map((s) => s.id)}
             />
           )}
           {/* Featured Slider */}

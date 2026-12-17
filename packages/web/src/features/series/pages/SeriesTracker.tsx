@@ -1,3 +1,4 @@
+import { RATING_OPTIONS, normalizeRating, normalizeRatings, type RatingValue } from "../../../shared/lib/ratings";
 import { readJSON } from "../../../shared/lib/storage";
 import { useState, useMemo, useEffect, useRef, useContext } from "react";
 import { Stats } from "../../stats/components/Stats";
@@ -23,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/components/ui/select";
-import { Loader2, Search, LayoutGrid, Film, Tv, Filter, Star, ArrowUpDown } from "lucide-react";
+import { Loader2, Search, LayoutGrid, Film, Tv, Filter, Star, ArrowUpDown, Eye, EyeOff } from "lucide-react";
 import { VirtuosoGrid, type GridStateSnapshot } from "react-virtuoso";
 
 // Grid measurements survive route changes so coming back from a detail page can restore the scroll
@@ -82,7 +83,6 @@ export default function SeriesTracker() {
         });
   });
 
-  type RatingValue = "All" | 5 | 6 | 7 | 8 | 9 | 10;
 
   const [selectedRatings, setSelectedRatings] = useState<{
     all: RatingValue;
@@ -90,12 +90,12 @@ export default function SeriesTracker() {
     watchLater: RatingValue;
     inProgress: RatingValue;
   }>(() => {
-    return readJSON("seriesSelectedRatings", {
+    return normalizeRatings(readJSON("seriesSelectedRatings", {
           all: "All",
           watched: "All",
           watchLater: "All",
           inProgress: "All",
-        });
+        }));
   });
 
   const [watchedOrder, setWatchedOrder] = useState<"asc" | "desc">(
@@ -106,8 +106,16 @@ export default function SeriesTracker() {
     localStorage.setItem("seriesWatchedOrder", watchedOrder);
   }, [watchedOrder]);
 
+  const [hideWatched, setHideWatched] = useState(
+    () => localStorage.getItem("seriesHideWatched") === "true",
+  );
+
+  useEffect(() => {
+    localStorage.setItem("seriesHideWatched", String(hideWatched));
+  }, [hideWatched]);
+
   const handleRatingChange = (value: string) => {
-    const parsed = value === "All" ? "All" : (Number(value) as RatingValue);
+    const parsed = normalizeRating(value);
     setSelectedRatings((prev) => ({
       ...prev,
       [filterStatus]: parsed,
@@ -226,6 +234,7 @@ export default function SeriesTracker() {
     selectedRatings,
     watchedOrder,
     genreSeries,
+    hideWatched: hideWatched && !!user,
   });
 
   const seriesToDisplay =
@@ -562,15 +571,26 @@ export default function SeriesTracker() {
                     <SelectValue placeholder="All" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="All">Cualquiera</SelectItem>
-                    {[5, 6, 7, 8, 9, 10].map((r) => (
-                      <SelectItem key={r} value={String(r)}>
-                        {r}+ Estrellas
+                    {RATING_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
+
+              {filterStatus === "all" && user && (
+                <button
+                  type="button"
+                  aria-pressed={hideWatched}
+                  onClick={() => setHideWatched((v) => !v)}
+                  className={`flex items-center justify-center gap-2 px-3 h-10 rounded-lg border text-sm font-medium whitespace-nowrap transition-colors ${hideWatched ? "bg-primary text-primary-foreground border-primary" : "bg-muted/50 border-border/50 hover:bg-muted/80"}`}
+                >
+                  {hideWatched ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  Ocultar vistas
+                </button>
+              )}
 
               {filterStatus === "watched" && (
                 <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-border/50 hover:bg-muted/80 transition-colors min-w-0 sm:min-w-[160px] col-span-2 sm:col-span-1">

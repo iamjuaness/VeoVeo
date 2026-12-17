@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Movie } from "../../../interfaces/Movie";
 import type { Genre } from "../../../shared/lib/genres";
+import { inRatingRange, type RatingValue } from "../../../shared/lib/ratings";
 
 interface UseFilteredMoviesProps {
   movies: Movie[];
@@ -14,10 +15,11 @@ interface UseFilteredMoviesProps {
     watchLater: Genre;
   };
   selectedRatings: {
-    all: any;
-    watched: any;
-    watchLater: any;
+    all: RatingValue;
+    watched: RatingValue;
+    watchLater: RatingValue;
   };
+  hideWatched?: boolean;
   watchedOrder: "asc" | "desc";
   genreMovies?: Movie[]; // 🔥 Películas del endpoint de género
 }
@@ -32,6 +34,7 @@ export function useFilteredMovies({
   selectedRatings,
   watchedOrder,
   genreMovies,
+  hideWatched = false,
 }: UseFilteredMoviesProps) {
   return useMemo(() => {
     let base: Movie[] = [];
@@ -90,10 +93,12 @@ export function useFilteredMovies({
 
     // Filtrar por rating
     const currentRating = selectedRatings[filterStatus];
-    if (currentRating !== "All") {
-      base = base.filter(
-        (movie) => (movie.rating ?? 0) >= Number(currentRating),
-      );
+    base = base.filter((movie) => inRatingRange(movie.rating, currentRating));
+
+    // "Todas" sirve para descubrir: opcionalmente sin las ya vistas
+    if (filterStatus === "all" && hideWatched) {
+      const watched = new Set(moviesWatchedList.map((m) => m.id));
+      base = base.filter((movie) => !watched.has(movie.id));
     }
 
     return base;
@@ -107,5 +112,6 @@ export function useFilteredMovies({
     selectedRatings,
     watchedOrder,
     genreMovies,
+    hideWatched,
   ]);
 }

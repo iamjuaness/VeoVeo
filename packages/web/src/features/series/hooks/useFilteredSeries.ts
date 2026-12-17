@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { Series } from "../../../interfaces/Series";
 
 import type { Genre } from "../../../shared/lib/genres";
+import { inRatingRange, type RatingValue } from "../../../shared/lib/ratings";
 
 interface UseFilteredSeriesProps {
   series: Series[];
@@ -17,11 +18,12 @@ interface UseFilteredSeriesProps {
     inProgress: Genre;
   };
   selectedRatings: {
-    all: any;
-    watched: any;
-    watchLater: any;
-    inProgress: any;
+    all: RatingValue;
+    watched: RatingValue;
+    watchLater: RatingValue;
+    inProgress: RatingValue;
   };
+  hideWatched?: boolean;
   watchedOrder: "asc" | "desc";
   genreSeries?: Series[];
 }
@@ -37,6 +39,7 @@ export function useFilteredSeries({
   selectedRatings,
   watchedOrder,
   genreSeries,
+  hideWatched = false,
 }: UseFilteredSeriesProps) {
   return useMemo(() => {
     let base: Series[] = [];
@@ -76,10 +79,12 @@ export function useFilteredSeries({
 
     // Filtrar por rating
     const currentRating = selectedRatings[filterStatus];
-    if (currentRating !== "All") {
-      base = base.filter(
-        (s) => (s.rating ?? 0) >= Number(currentRating)
-      );
+    base = base.filter((s) => inRatingRange(s.rating, currentRating));
+
+    // "Todas" sirve para descubrir: opcionalmente sin las vistas ni las empezadas
+    if (filterStatus === "all" && hideWatched) {
+      const seen = new Set([...seriesWatchedList, ...seriesInProgressList].map((s) => s.id));
+      base = base.filter((s) => !seen.has(s.id));
     }
 
     return base;
@@ -94,5 +99,6 @@ export function useFilteredSeries({
     selectedRatings,
     watchedOrder,
     genreSeries,
+    hideWatched,
   ]);
 }

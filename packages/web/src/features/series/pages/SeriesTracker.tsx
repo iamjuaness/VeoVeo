@@ -473,13 +473,6 @@ export default function SeriesTracker() {
       <div className="pt-18">
         {/* Main Content */}
         <main className="container mx-auto px-4 pt-4 sm:pt-6 pb-28 lg:pb-8">
-          {user && !activeSearchTerm && (
-            <Recommendations
-              kind="series"
-              watched={[...seriesWatchedList, ...seriesInProgressList]}
-              exclude={[...seriesWatchedList, ...seriesInProgressList, ...seriesWatchLaterList].map((s) => s.id)}
-            />
-          )}
           {/* Featured Slider */}
           {(loading && series.length === 0) ? (
             <SliderSkeleton />
@@ -528,6 +521,13 @@ export default function SeriesTracker() {
             </div>
           )}
 
+          {user && !activeSearchTerm && (
+            <Recommendations
+              kind="series"
+              watched={[...seriesWatchedList, ...seriesInProgressList]}
+              exclude={[...seriesWatchedList, ...seriesInProgressList, ...seriesWatchLaterList].map((s) => s.id)}
+            />
+          )}
           {/* Section Header */}
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 lg:sticky lg:top-[72px] z-30 bg-background/80 backdrop-blur-md p-4 rounded-xl border shadow-sm transition-all duration-300">
             <div className="flex items-center gap-2">

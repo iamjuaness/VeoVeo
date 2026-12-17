@@ -51,7 +51,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           "vendor-charts": ["recharts"],
-          "vendor-pdf": ["jspdf", "html2canvas"],
+          "vendor-pdf": ["jspdf", "html2canvas-pro"],
           "vendor-icons": ["lucide-react"],
         },
       },

@@ -81,7 +81,10 @@ export function rankCandidates<T extends Candidate>(
       for (const { s, w } of liked) {
         const overlap = s.genres.filter((g) => c.genres.includes(g)).length;
         const v = (overlap * w) / (1 + (used.get(s.title!) ?? 0));
-        if (v > best) (best = v), (because = s.title);
+        if (v > best) {
+          best = v;
+          because = s.title;
+        }
       }
       if (because) used.set(because, (used.get(because) ?? 0) + 1);
       return { item: c, because };

@@ -190,9 +190,9 @@ export const updateList = async (req: Request, res: Response) => {
     if (title) list.title = title.trim();
     if (description !== undefined) list.description = description;
     if (cleaned) list.items = cleaned as any;
+    // A change from public to private revokes the shared link.
+    if (list.isPublic && isPublic === false) list.shareToken = undefined;
     if (isPublic !== undefined) list.isPublic = isPublic;
-    // Going private invalidates shared links
-    if (isPublic === false) list.shareToken = undefined;
 
     await list.save();
     res.json(present(list, true));

@@ -15,15 +15,9 @@ describe("Image Proxy API", () => {
     // Mockear fetch global para evitar llamadas de red en los tests
     vi.spyOn(global, "fetch").mockImplementation((url) => {
       if (url === "https://example.com/invalid-image.png") {
-        return Promise.resolve({
-          ok: false,
-          statusText: "Not Found",
-        } as Response);
+        return Promise.resolve(new Response(null, { status: 404 }));
       }
-      return Promise.resolve({
-        ok: true,
-        arrayBuffer: () => Promise.resolve(mockImageBuffer),
-      } as unknown as Response);
+      return Promise.resolve(new Response(mockImageBuffer));
     });
   });
 

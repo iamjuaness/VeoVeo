@@ -22,6 +22,27 @@ export interface OptimizeOptions {
 }
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_CACHE_BYTES = 500 * 1024 * 1024;
+// shortcut: the folder is scanned once per 100 new images, so it can pass the limit by that many files
+const PRUNE_EVERY = 100;
+let writes = 0;
+
+/** Deletes the oldest files until the folder fits in maxBytes. */
+export async function pruneCache(dir = CACHE_DIR, maxBytes = MAX_CACHE_BYTES) {
+  const files = await Promise.all(
+    (await fs.readdir(dir)).map(async (name) => {
+      const file = path.join(dir, name);
+      const s = await fs.stat(file).catch(() => null);
+      return { file, size: s?.size ?? 0, mtime: s?.mtimeMs ?? 0 };
+    }),
+  );
+  let total = files.reduce((t, f) => t + f.size, 0);
+  for (const f of files.sort((a, b) => a.mtime - b.mtime)) {
+    if (total <= maxBytes) break;
+    await fs.rm(f.file, { force: true });
+    total -= f.size;
+  }
+}
 
 export class ImagesService {
   /**
@@ -105,9 +126,15 @@ export class ImagesService {
       }
       const declared = Number(response.headers?.get?.("content-length") ?? 0);
       if (declared > MAX_IMAGE_BYTES) throw new Error("Imagen demasiado grande");
-      const arrayBuffer = await response.arrayBuffer();
-      if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) throw new Error("Imagen demasiado grande");
-      imageBuffer = Buffer.from(arrayBuffer);
+      // count while streaming: content-length can be absent or false
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+        size += chunk.byteLength;
+        if (size > MAX_IMAGE_BYTES) throw new Error("Imagen demasiado grande");
+        chunks.push(chunk);
+      }
+      imageBuffer = Buffer.concat(chunks);
     } catch (error) {
       console.error(`Error descargando la imagen desde ${options.url}:`, error);
       throw new Error("No se pudo descargar la imagen original.");
@@ -141,6 +168,8 @@ export class ImagesService {
         await fs.rm(tmp, { force: true });
         throw e;
       }
+
+      if (writes++ % PRUNE_EVERY === 0) pruneCache().catch((e) => console.error("pruneCache:", e));
 
       return cacheFilePath;
     } catch (error) {

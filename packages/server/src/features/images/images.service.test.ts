@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { ImagesService } from "./images.service.js";
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
+import { ImagesService, pruneCache } from "./images.service.js";
 
 describe("ImagesService.isAllowedUrl", () => {
   it.each([
@@ -14,5 +17,18 @@ describe("ImagesService.isAllowedUrl", () => {
 
   it("accepts public https", () => {
     expect(ImagesService.isAllowedUrl("https://example.com/a.png")).toBe(true);
+  });
+});
+
+describe("pruneCache", () => {
+  it("deletes the oldest files first", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "img-"));
+    for (const [i, name] of ["old", "mid", "new"].entries()) {
+      await fs.writeFile(path.join(dir, name), "x".repeat(10));
+      await fs.utimes(path.join(dir, name), 1000 + i, 1000 + i);
+    }
+    await pruneCache(dir, 20);
+    expect((await fs.readdir(dir)).sort()).toEqual(["mid", "new"]);
+    await fs.rm(dir, { recursive: true });
   });
 });

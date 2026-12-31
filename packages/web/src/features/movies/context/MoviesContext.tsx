@@ -9,6 +9,7 @@ import React, {
   useCallback,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { getUserMovieStatus } from "../services/movie";
 import type { Movie } from "../../../interfaces/Movie";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -39,6 +40,9 @@ interface MoviesContextType {
   statsLoading: boolean;
   /** Starts the catalog feed; called by the catalog page so other pages don't pay for it */
   activateFeed: () => void;
+  /** True when the last catalog request failed */
+  feedError: boolean;
+  retryFeed: () => void;
   setStatsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   moviesByPage: Record<number, Movie[]>;
   moviesPerPage: number;
@@ -123,6 +127,12 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
   // a page change that arrives while a fetch is in flight is replayed when it ends
   const pendingFeedRef = useRef(false);
   const [feedTick, setFeedTick] = useState(0);
+  const [feedError, setFeedError] = useState(false);
+  const retryFeed = useCallback(() => {
+    setFeedError(false);
+    setHasMore(true);
+    setFeedTick((t) => t + 1);
+  }, []);
 
   // TanStack Query for User Movie Status
   const { data: userMovieStatus, isLoading: statsLoading } = useQuery({
@@ -249,6 +259,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
       }
       return result;
     },
+    onError: () => toast.error("No se pudo guardar el cambio. Intenta de nuevo."),
     onMutate: (id) => setProcessingMovies((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {
       setProcessingMovies((prev) => ({ ...prev, [id]: false }));
@@ -260,6 +271,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
 
   const resetMutation = useMutation({
     mutationFn: async (id: string) => resetWatched({ movieId: id }),
+    onError: () => toast.error("No se pudo guardar el cambio. Intenta de nuevo."),
     onMutate: (id) => setProcessingMovies((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {
       setProcessingMovies((prev) => ({ ...prev, [id]: false }));
@@ -271,6 +283,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
 
   const toggleWatchLaterMutation = useMutation({
     mutationFn: async (id: string) => toggleWatchLaterApi({ movieId: id }),
+    onError: () => toast.error("No se pudo guardar el cambio. Intenta de nuevo."),
     onMutate: (id) => setProcessingMovies((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {
       setProcessingMovies((prev) => ({ ...prev, [id]: false }));
@@ -296,6 +309,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
 
     isFetchingRef.current = true;
     setLoading(true);
+    setFeedError(false);
 
     fetchMoviesFromEndpoint(nextPageToken)
       .then((movieData) => {
@@ -312,6 +326,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
       })
       .catch((err) => {
         console.error("Error fetching movies:", err);
+        setFeedError(true);
         if (err?.message?.includes("429")) {
           setHasMore(false);
         }
@@ -359,17 +374,6 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
     setSearchError(null);
   };
 
-  // Scroll persistence
-  useEffect(() => {
-    const savedScroll = localStorage.getItem("moviesLastScroll");
-    if (savedScroll) setLastScrollPosition(Number(savedScroll));
-  }, []);
-
-  useEffect(() => {
-    if (lastScrollPosition > 0) {
-      localStorage.setItem("moviesLastScroll", lastScrollPosition.toString());
-    }
-  }, [lastScrollPosition]);
 
   const contextValue = useMemo(
     () => ({
@@ -385,6 +389,8 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
       setLoading,
       statsLoading,
       activateFeed,
+      feedError,
+      retryFeed,
       setStatsLoading,
       moviesByPage,
       moviesPerPage,
@@ -426,6 +432,7 @@ export function MoviesProvider({ children }: MoviesProviderProps) {
     }),
     [
       movies,
+      feedError,
       currentPage,
       totalPages,
       totalResults,

@@ -21,6 +21,7 @@ export function signAccessToken(user: { id: string; name: string; email: string;
       name: user.name,
       email: user.email,
       avatar: user.avatar,
+      typ: "access",
     },
     JWT_SECRET,
     { expiresIn: "15m" }
@@ -30,7 +31,7 @@ export function signAccessToken(user: { id: string; name: string; email: string;
 export function signRefreshToken(userId: string) {
   const { JWT_REFRESH_SECRET } = getSecrets();
   return jwt.sign(
-    { id: userId, jti: randomUUID() },
+    { id: userId, jti: randomUUID(), typ: "refresh" },
     JWT_REFRESH_SECRET,
     { expiresIn: "7d" }
   );
@@ -38,7 +39,13 @@ export function signRefreshToken(userId: string) {
 
 export function verifyToken(token: string): any {
   const { JWT_SECRET } = getSecrets();
-  return jwt.verify(token, JWT_SECRET);
+  const decoded = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload;
+  // The two secrets can be equal, thus the claim is the only separation.
+  // Access tokens issued before the claim have an email. Refresh tokens never have one.
+  if (decoded.typ !== "access" && (decoded.typ || !decoded.email)) {
+    throw new Error("Not an access token");
+  }
+  return decoded;
 }
 
 export function verifyRefreshToken(token: string): any {

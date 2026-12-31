@@ -40,7 +40,7 @@ export function CombinedCalendar({ days, streak }: { days: Record<string, DayAct
         <CardDescription>
           Último año: {totals.active} días activos · {totals.movies.toLocaleString("es-ES")} películas ·{" "}
           {totals.episodes.toLocaleString("es-ES")} episodios
-          <span className="inline-flex items-center gap-1 ml-2 text-orange-500 font-medium">
+          <span className="inline-flex items-center gap-1 ml-2 text-foreground font-medium">
             <Flame className="w-3.5 h-3.5" /> racha {streak.current} (mejor {streak.best})
           </span>
         </CardDescription>
@@ -72,7 +72,7 @@ export function CombinedCalendar({ days, streak }: { days: Record<string, DayAct
             />
           </div>
         </div>
-        <div className="flex items-center justify-end gap-1 mt-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-end gap-1 mt-2 text-xs text-muted-foreground">
           Menos
           {[0, 1, 2, 3, 4, 5].map((l) => (
             <svg key={l} width="11" height="11" className="react-calendar-heatmap" aria-hidden="true">

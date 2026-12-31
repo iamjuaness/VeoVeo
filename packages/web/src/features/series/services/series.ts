@@ -10,6 +10,7 @@ export async function toggleSeriesWatchLaterApi(data: { seriesId: string }) {
       method: "POST",
       body: JSON.stringify(data),
     });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const result = await res.json();
     return result;
   });
@@ -65,6 +66,7 @@ export async function markAllEpisodesWatchedApi(data: {
       method: "POST",
       body: JSON.stringify(data),
     });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const result = await res.json();
     return result;
   });
@@ -98,6 +100,7 @@ export async function resetSeriesWatchedApi(data: { seriesId: string }) {
       method: "POST",
       body: JSON.stringify(data),
     });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const result = await res.json();
     return result;
   });

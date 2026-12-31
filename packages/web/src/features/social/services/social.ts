@@ -1,6 +1,8 @@
 import { API_BASE_URL } from "../../../shared/utils/urls";
 import { apiClient } from "../../../core/api/apiClient";
 
+import type { ActivityEntry, MediaType } from "../types";
+
 const SOCIAL_API = `${API_BASE_URL}api/social`;
 
 export async function getSocialData() {
@@ -121,5 +123,23 @@ export async function markNotificationsAsRead() {
 export async function getUserProfile(userId: string) {
   const response = await apiClient(`${SOCIAL_API}/profile/${userId}`);
   if (!response.ok) throw new Error("Failed to fetch user profile");
+  return response.json();
+}
+
+/** Reviews of the friends, newest first. With mediaId: only for that title. */
+export async function getFriendActivity(mediaId?: string): Promise<ActivityEntry[]> {
+  const qs = mediaId ? `?mediaId=${encodeURIComponent(mediaId)}` : "";
+  const response = await apiClient(`${SOCIAL_API}/activity${qs}`);
+  if (!response.ok) throw new Error("Failed to get activity");
+  return response.json();
+}
+
+/** Replaces the favorite titles of the user (4 at most). */
+export async function saveFavorites(items: { mediaId: string; mediaType: MediaType }[]) {
+  const response = await apiClient(`${SOCIAL_API}/favorites`, {
+    method: "PUT",
+    body: JSON.stringify({ items }),
+  });
+  if (!response.ok) throw new Error("Failed to save favorites");
   return response.json();
 }

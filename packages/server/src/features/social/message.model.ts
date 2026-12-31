@@ -9,6 +9,7 @@ export interface IMessage extends Document {
   iv?: string;
   createdAt: Date;
   read: boolean;
+  deletedFor: any[];
 }
 
 const messageSchema = new Schema<IMessage>({
@@ -20,6 +21,8 @@ const messageSchema = new Schema<IMessage>({
   iv: { type: String },
   createdAt: { type: Date, default: Date.now },
   read: { type: Boolean, default: false },
+  // users who hid the message; never sent to clients
+  deletedFor: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], select: false },
 });
 
 // Add index for faster queries between two users

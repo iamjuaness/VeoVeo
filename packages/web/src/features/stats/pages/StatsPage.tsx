@@ -1,6 +1,5 @@
-﻿import {
+import {
   Activity,
-  ArrowLeft,
   Award,
   BarChart3,
   Calendar,
@@ -26,8 +25,8 @@ import { Progress } from "../../../shared/components/ui/progress";
 import { Badge } from "../../../shared/components/ui/badge";
 import { useMovies } from "../../movies/context/MoviesContext";
 import { useSeries } from "../../series/context/SeriesContext";
-import { Link, useNavigate } from "react-router-dom";
-import { UserMenu } from "../../auth/components/UserMenu";
+import { AppHeader } from "../../../shared/components/layout/AppHeader";
+import { tooltipStyle } from "../chartStyle";
 import { ProfileInsights } from "../components/ProfileInsights";
 import { SeriesStats } from "../components/SeriesStats";
 import { useMemo, useState, useRef } from "react";
@@ -76,7 +75,6 @@ function shiftDate(date: Date, numDays: number): Date {
 }
 
 export default function StatsPage() {
-  const [showUserMenu, setShowUserMenu] = useState(false);
   const [tab, setTab] = useState<"profile" | "movies" | "series" | "achievements">("profile");
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -85,31 +83,6 @@ export default function StatsPage() {
   const statsLoading = moviesLoading || seriesLoading;
   const { game } = useGamification();
   const movieTracks = game.tracks.filter((t) => t.category === "movies");
-  const navigate = useNavigate();
-
-  // Gesture handling
-  const touchStart = useRef<number | null>(null);
-  const touchEnd = useRef<number | null>(null);
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    touchEnd.current = null;
-    touchStart.current = e.targetTouches[0].clientX;
-  };
-
-  const onTouchMove = (e: React.TouchEvent) => {
-    touchEnd.current = e.targetTouches[0].clientX;
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart.current || !touchEnd.current) return;
-    const distance = touchStart.current - touchEnd.current;
-    const isRightSwipe = distance < -60; // Deslizar de izquierda a derecha (negativo)
-    
-    // Solo navegar si es un swipe claro
-    if (isRightSwipe) {
-        navigate("/");
-    }
-  };
 
   // Calcular estadísticas
   const stats = useMemo(() => {
@@ -345,19 +318,19 @@ export default function StatsPage() {
         name: "Cortas (<90m)",
         rating: getAvg(short),
         count: short.length,
-        fill: "#f472b6",
+        fill: "var(--chart-1)",
       },
       {
         name: "Medias (90-120m)",
         rating: getAvg(medium),
         count: medium.length,
-        fill: "#60a5fa",
+        fill: "var(--chart-3)",
       },
       {
         name: "Largas (>120m)",
         rating: getAvg(long),
         count: long.length,
-        fill: "#a3e635",
+        fill: "var(--chart-4)",
       },
     ];
   }, [moviesWatchedList]);
@@ -400,7 +373,16 @@ export default function StatsPage() {
         scale: 1.5,
         useCORS: true,
         logging: false,
-        backgroundColor: "#000000",
+        backgroundColor: getComputedStyle(document.body).backgroundColor,
+        onclone: (doc) => {
+          const vars = getComputedStyle(document.documentElement);
+          doc.querySelectorAll('[fill^="var("], [stroke^="var("], [stop-color^="var("]').forEach((el) => {
+            for (const attr of ["fill", "stroke", "stop-color"]) {
+              const name = el.getAttribute(attr)?.match(/^var\((--[\w-]+)\)$/)?.[1];
+              if (name) el.setAttribute(attr, vars.getPropertyValue(name).trim());
+            }
+          });
+        },
       });
 
       const imgData = canvas.toDataURL("image/jpeg", 0.85);
@@ -459,65 +441,31 @@ export default function StatsPage() {
 
   if (statsLoading) {
     return (
-      <FullScreenLoader message="Estamos preparando tus estadísticas 😊" />
+      <FullScreenLoader message="Preparando tus estadísticas…" />
     );
   }
   return (
     <div 
       className="min-h-screen bg-background"
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
     >
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 border-b bg-card shadow-md">
-        <div className="container mx-auto px-4 py-4 flex flex-row items-center justify-between relative">
-          {/* Botón volver: Oculto en móvil, visible en desktop */}
-          <Link to="/" className="hidden sm:flex flex-none">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2 bg-transparent flex items-center"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span>Volver</span>
-            </Button>
-          </Link>
-
-          {/* Texto centrado horizontalmente en desktop, ocupa toda la fila en mobile */}
-          <div className="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center hidden sm:block">
-            <h1 className="text-xl font-bold">📊 Mis Estadísticas</h1>
-            <p className="text-muted-foreground text-sm">
-              Análisis detallado de tu actividad cinematográfica
-            </p>
-          </div>
-          {/* En móvil debajo del botón, apilado */}
-          <div className="flex flex-col items-start flex-1 sm:hidden ml-2">
-            <h1 className="text-lg font-bold">📊 Mis Estadísticas</h1>
-            <p className="text-muted-foreground text-xs">
-              Análisis detallado de tu actividad cinematográfica
-            </p>
-          </div>
-
-          {/* UserMenu fijo arriba a la derecha siempre visible */}
-          <div className="fixed right-4 z-50">
-            <UserMenu open={showUserMenu} setOpen={setShowUserMenu} />
-          </div>
-        </div>
-      </header>
+      <AppHeader />
+      <div className="container mx-auto px-4 pt-24">
+        <h1 className="text-3xl font-extrabold">Estadísticas</h1>
+        <p className="text-sm text-muted-foreground">Lo que has visto, en números.</p>
+      </div>
 
       {/* Tabs + PDF button: sticky under the fixed header, outside the PDF capture area */}
-      <div className="sticky top-16 z-40 mt-16 sm:mt-20 mb-4 bg-background/85 backdrop-blur border-b border-border/40">
-        <div className="container mx-auto px-4 py-2 flex items-center gap-2">
-          <div role="tablist" aria-label="Secciones de estadísticas" className="flex gap-1 p-1 rounded-xl bg-muted/60 flex-1 sm:flex-none overflow-x-auto scrollbar-hide">
+      <div className="sticky top-[calc(72px+env(safe-area-inset-top))] z-40 mb-6 border-b bg-background">
+        <div className="container mx-auto flex items-center gap-2 px-4">
+          <div role="tablist" aria-label="Secciones de estadísticas" className="flex min-w-0 flex-1 sm:gap-2">
             {(
               [
-                ["profile", "🧠", "Perfil"],
-                ["movies", "🎬", "Películas"],
-                ["series", "📺", "Series"],
-                ["achievements", "🏆", "Logros"],
+                ["profile", "Perfil"],
+                ["movies", "Películas"],
+                ["series", "Series"],
+                ["achievements", "Logros"],
               ] as const
-            ).map(([key, icon, label]) => (
+            ).map(([key, label]) => (
               <button
                 key={key}
                 role="tab"
@@ -526,21 +474,22 @@ export default function StatsPage() {
                   setTab(key);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className={`flex-1 sm:flex-none whitespace-nowrap px-2 sm:px-4 py-2 rounded-lg text-[13px] sm:text-sm font-medium transition-colors ${
-                  tab === key ? "bg-background shadow text-foreground" : "text-foreground/70 hover:text-foreground"
+                className={`h-12 min-w-0 flex-1 border-b-[3px] px-1 text-[13px] font-semibold sm:flex-none sm:px-4 sm:text-sm ${
+                  tab === key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <span aria-hidden="true">{icon}</span> {label}
+                {label}
               </button>
             ))}
           </div>
           <Button
+            variant="outline"
             onClick={handleDownloadPDF}
             disabled={isGeneratingPDF}
             aria-label="Descargar reporte PDF"
-            className="ml-auto shrink-0 gap-2 bg-linear-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold shadow-lg"
+            className="size-10 shrink-0 p-0 sm:w-auto sm:px-4"
           >
-            <Download className="w-4 h-4" />
+            <Download />
             <span className="hidden sm:inline">{isGeneratingPDF ? "Generando PDF..." : "Descargar PDF"}</span>
           </Button>
         </div>
@@ -559,7 +508,7 @@ export default function StatsPage() {
         <div>
           {/* Estadísticas generales */}
           <div className="mb-6">
-            <h2 className="text-xl sm:text-2xl font-bold mb-4 flex items-center gap-2">
+            <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
               Resumen General
             </h2>
@@ -569,8 +518,8 @@ export default function StatsPage() {
               vistas, tiempo invertido, calidad promedio y lista de pendientes.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 w-full max-w-4xl mx-auto">
-            <Card className="py-4 rounded-lg shadow bg-card">
+          <div className="ticket grid grid-cols-2 lg:grid-cols-4 mb-8 rounded-xl bg-card *:border-0 *:bg-transparent">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 mt-1">
                 <CardTitle className="text-sm font-medium">
                   Películas Vistas
@@ -578,19 +527,19 @@ export default function StatsPage() {
                 <Eye className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-600">
+                <div className="text-2xl font-bold text-watched">
                   {stats.watchedMovies.toLocaleString("es-ES")}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {stats.totalViews.toLocaleString("es-ES")} reproducciones en total
                 </p>
-                <p className="text-xs text-green-600/80 mt-1">
+                <p className="text-xs text-watched mt-1">
                   {(stats.totalViews - stats.watchedMovies).toLocaleString("es-ES")} repeticiones
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="py-4 rounded-lg shadow bg-card">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 mt-1">
                 <CardTitle className="text-sm font-medium">
                   Tiempo Total
@@ -598,19 +547,19 @@ export default function StatsPage() {
                 <Clock className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-blue-600 whitespace-nowrap">
+                <div className="text-2xl font-bold text-foreground whitespace-nowrap">
                   {stats.viewHours.toLocaleString("es-ES")}h {stats.viewRemainingMinutes}m
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {(stats.viewHours / 24).toFixed(1)} días, contando repeticiones
                 </p>
-                <p className="text-xs text-blue-500 mt-1">
+                <p className="text-xs text-foreground mt-1">
                   Sin repetir: {stats.totalHours.toLocaleString("es-ES")}h
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="py-4 rounded-lg shadow bg-card">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 mt-1">
                 <CardTitle className="text-sm font-medium">
                   Rating General
@@ -618,19 +567,19 @@ export default function StatsPage() {
                 <Star className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-yellow-600">
+                <div className="text-2xl font-bold text-foreground">
                   {stats.weightedRating.toFixed(2)}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Ponderado por veces vistas
                 </p>
-                <p className="text-xs text-yellow-500 mt-1">
+                <p className="text-xs text-foreground mt-1">
                   Simple: {stats.averageRating.toFixed(2)}
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="py-4 rounded-lg shadow bg-card">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 mt-1">
                 <CardTitle className="text-sm font-medium">
                   Ver Después
@@ -638,7 +587,7 @@ export default function StatsPage() {
                 <Calendar className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-purple-600">
+                <div className="text-2xl font-bold text-foreground">
                   {stats.watchLaterCount}
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -651,8 +600,8 @@ export default function StatsPage() {
 
           {/* Actividad reciente - Calendar Heatmap */}
           <section className="mt-8 mb-8">
-            <h2 className="text-xl sm:text-2xl font-bold mb-4 flex items-center gap-2">
-              🔥 Actividad Reciente
+            <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+              Actividad reciente
             </h2>
             <p className="text-muted-foreground mb-4 text-sm">
               <Info className="w-4 h-4 inline mr-1" />
@@ -662,7 +611,7 @@ export default function StatsPage() {
             </p>
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
               {/* Calendar Heatmap */}
-              <Card className="py-4 rounded-lg shadow bg-card flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
+              <Card className="py-4 rounded-lg bg-card flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
                 <CardHeader>
                   <CardTitle className="flex gap-2 items-center">
                     <Activity className="h-4 w-4" />
@@ -750,7 +699,7 @@ export default function StatsPage() {
             {/* Primera fila - Géneros (Full Width) */}
             <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:gap-8">
               {/* Géneros más vistos */}
-              <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+              <Card className="py-4 rounded-lg bg-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <PieChart className="w-5 h-5 text-primary" />
@@ -784,16 +733,12 @@ export default function StatsPage() {
                         axisLine={false}
                       />
                       <Tooltip
-                        cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                        contentStyle={{
-                          backgroundColor: "#1f2937",
-                          borderColor: "#374151",
-                          color: "#f3f4f6",
-                        }}
+                        cursor={{ fill: "var(--muted)" }}
+                        contentStyle={tooltipStyle}
                       />
                       <Bar
                         dataKey="value"
-                        fill="#8b5cf6"
+                        fill="var(--chart-1)"
                         radius={[0, 4, 4, 0]}
                         barSize={32}
                       >
@@ -801,7 +746,7 @@ export default function StatsPage() {
                           dataKey="value"
                           position="right"
                           style={{
-                            fill: "#9ca3af",
+                            fill: "var(--muted-foreground)",
                             fontSize: 12,
                             fontWeight: "bold",
                           }}
@@ -816,7 +761,7 @@ export default function StatsPage() {
             {/* Segunda fila - Películas más vistas y Décadas */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
               {/* Películas más vistas */}
-              <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+              <Card className="py-4 rounded-lg bg-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <TrendingUp className="w-5 h-5 text-primary" />
@@ -837,8 +782,8 @@ export default function StatsPage() {
                           <img
                             src={movie.poster || "/placeholder.svg"}
                             alt={movie.title}
-                            className="w-12 h-16 rounded object-cover shadow-sm" loading="lazy" decoding="async" />
-                          <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shadow-md">
+                            className="w-12 h-16 rounded object-cover" loading="lazy" decoding="async" />
+                          <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
                             #{index + 1}
                           </div>
                         </div>
@@ -852,14 +797,14 @@ export default function StatsPage() {
                           <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                             <span>{movie.year}</span>
                             <span>•</span>
-                            <span className="flex items-center text-yellow-500">
+                            <span className="flex items-center text-foreground">
                               ★ {movie.rating}
                             </span>
                           </div>
                           <div className="mt-2">
                             <Badge
                               variant="secondary"
-                              className="text-xs h-5 bg-green-500/10 text-green-600 hover:bg-green-500/20 border-green-500/20"
+                              className="text-xs h-5 "
                             >
                               <Eye className="w-3 h-3 mr-1" />
                               {movie.watchCount} vistas
@@ -873,7 +818,7 @@ export default function StatsPage() {
               </Card>
 
               {/* Décadas favoritas */}
-              <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+              <Card className="py-4 rounded-lg bg-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Calendar className="w-5 h-5 text-primary" />
@@ -898,27 +843,23 @@ export default function StatsPage() {
                       />
                       <XAxis
                         dataKey="name"
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 12 }}
                         tickLine={false}
                         axisLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 12 }}
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}
                       />
                       <Tooltip
-                        cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                        contentStyle={{
-                          backgroundColor: "#1f2937",
-                          borderColor: "#374151",
-                          color: "#f3f4f6",
-                        }}
+                        cursor={{ fill: "var(--muted)" }}
+                        contentStyle={tooltipStyle}
                       />
                       <Bar
                         dataKey="value"
-                        fill="#ec4899"
+                        fill="var(--chart-2)"
                         radius={[4, 4, 0, 0]}
                         barSize={30}
                       />
@@ -931,7 +872,7 @@ export default function StatsPage() {
             {/* Tercera fila - Actividad y Logros */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
               {/* Actividad reciente (KPIs) */}
-              <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow col-span-1">
+              <Card className="py-4 rounded-lg bg-card col-span-1">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Activity className="w-5 h-5 text-primary" />
@@ -943,39 +884,39 @@ export default function StatsPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                    <div className="p-3 rounded-lg bg-muted">
                       <div className="text-xs text-muted-foreground mb-1">
                         Promedio/Peli
                       </div>
-                      <div className="text-xl font-bold text-blue-600">
+                      <div className="text-xl font-bold text-foreground">
                         {stats.watchedMovies ? (stats.totalMinutes / stats.watchedMovies).toFixed(0) : 0}m
                       </div>
                     </div>
-                    <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
+                    <div className="p-3 rounded-lg bg-muted">
                       <div className="text-xs text-muted-foreground mb-1">
                         Max Duración
                       </div>
-                      <div className="text-xl font-bold text-orange-600">
+                      <div className="text-xl font-bold text-foreground">
                         {Math.round((stats.outliers.longest?.duration ?? 0) / 60)}m
                       </div>
                     </div>
-                    <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/20">
+                    <div className="p-3 rounded-lg bg-muted">
                       <div className="text-xs text-muted-foreground mb-1">
                         Total Rewatch
                       </div>
-                      <div className="text-xl font-bold text-purple-600">
+                      <div className="text-xl font-bold text-foreground">
                         {moviesWatchedList.reduce(
                           (acc, m) => acc + Math.max(0, m.watchCount - 1),
                           0
                         )}
                       </div>
                     </div>
-                    <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/20">
+                    <div className="p-3 rounded-lg bg-muted">
                       <div className="text-xs text-muted-foreground mb-1">
                         Género Top
                       </div>
                       <div
-                        className="text-lg font-bold text-green-600 truncate"
+                        className="text-lg font-bold text-watched truncate"
                         title={genreEs(stats.topGenres[0]?.[0] ?? "") || "N/A"}
                       >
                         {genreEs(stats.topGenres[0]?.[0] ?? "") || "N/A"}
@@ -992,7 +933,7 @@ export default function StatsPage() {
               </Card>
 
               {/* Nivel y logros: el detalle vive en la pestaña Logros */}
-              <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow col-span-1 lg:col-span-2">
+              <Card className="py-4 rounded-lg bg-card col-span-1 lg:col-span-2">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Trophy className="w-5 h-5 text-primary" />
@@ -1017,7 +958,7 @@ export default function StatsPage() {
                             <span className="text-xs text-muted-foreground shrink-0">{t.tierName}</span>
                           </div>
                           <Progress value={t.pct} className="h-1.5 mt-1" />
-                          <p className="text-[11px] text-muted-foreground mt-0.5">{t.goal(t.next!)}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{t.goal(t.next!)}</p>
                         </div>
                       </div>
                     ))}
@@ -1031,7 +972,7 @@ export default function StatsPage() {
         </div>
         {}
         <section className="mt-20">
-          <h2 className="text-xl sm:text-2xl font-bold mb-4 flex items-center gap-2">
+          <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
             <BarChart3 className="w-6 h-6 text-primary" /> Analítica Básica
           </h2>
           <p className="text-muted-foreground mb-6 text-sm">
@@ -1042,7 +983,7 @@ export default function StatsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
             {/* Por Género */}
             {/* Percentiles de Rating */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <BarChart3 className="h-4 w-4 text-muted-foreground" />
@@ -1056,7 +997,7 @@ export default function StatsPage() {
                       <div className="text-xs text-muted-foreground mb-1">
                         P50
                       </div>
-                      <div className="font-bold text-yellow-600 text-lg">
+                      <div className="font-bold text-foreground text-lg">
                         {stats.p50Rating.toFixed(1)}
                       </div>
                     </div>
@@ -1064,7 +1005,7 @@ export default function StatsPage() {
                       <div className="text-xs text-muted-foreground mb-1">
                         P75
                       </div>
-                      <div className="font-bold text-yellow-500 text-lg">
+                      <div className="font-bold text-foreground text-lg">
                         {stats.p75Rating.toFixed(1)}
                       </div>
                     </div>
@@ -1072,7 +1013,7 @@ export default function StatsPage() {
                       <div className="text-xs text-muted-foreground mb-1">
                         P90
                       </div>
-                      <div className="font-bold text-yellow-400 text-lg">
+                      <div className="font-bold text-foreground text-lg">
                         {stats.p90Rating.toFixed(1)}
                       </div>
                     </div>
@@ -1090,7 +1031,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Percentiles de Duración */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <Clock className="h-4 w-4 text-muted-foreground" />
@@ -1104,7 +1045,7 @@ export default function StatsPage() {
                       <div className="text-xs text-muted-foreground mb-1">
                         P50
                       </div>
-                      <div className="font-bold text-blue-500 text-lg">
+                      <div className="font-bold text-foreground text-lg">
                         {(stats.p50Duration / 60).toFixed(0)}m
                       </div>
                     </div>
@@ -1112,7 +1053,7 @@ export default function StatsPage() {
                       <div className="text-xs text-muted-foreground mb-1">
                         P75
                       </div>
-                      <div className="font-bold text-blue-600 text-lg">
+                      <div className="font-bold text-foreground text-lg">
                         {(stats.p75Duration / 60).toFixed(0)}m
                       </div>
                     </div>
@@ -1120,7 +1061,7 @@ export default function StatsPage() {
                       <div className="text-xs text-muted-foreground mb-1">
                         P90
                       </div>
-                      <div className="font-bold text-blue-700 text-lg">
+                      <div className="font-bold text-foreground text-lg">
                         {(stats.p90Duration / 60).toFixed(0)}m
                       </div>
                     </div>
@@ -1138,7 +1079,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Diversidad de Géneros */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <PieChart className="h-4 w-4 text-muted-foreground" />
@@ -1156,7 +1097,7 @@ export default function StatsPage() {
                   <div className="text-xs text-muted-foreground">
                     Géneros explorados
                   </div>
-                  <div className="text-xs font-medium text-green-500">
+                  <div className="text-xs font-medium text-watched">
                     {(100 * stats.genreDiversity.ratio).toFixed(0)}% Cobertura
                   </div>
                 </div>
@@ -1168,12 +1109,12 @@ export default function StatsPage() {
                           {
                             name: "Vistos",
                             value: stats.genreDiversity.unique,
-                            fill: "#22c55e",
+                            fill: "var(--chart-4)",
                           },
                           {
                             name: "Restantes",
                             value: Math.max(0, 19 - stats.genreDiversity.unique),
-                            fill: "#374151",
+                            fill: "var(--muted)",
                           },
                         ]}
                         dataKey="value"
@@ -1188,7 +1129,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Hábito de Repetición */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -1205,7 +1146,7 @@ export default function StatsPage() {
                   </div>
                   <div className="text-xs text-muted-foreground">
                     Rating Ponderado:{" "}
-                    <span className="text-yellow-500 font-medium">
+                    <span className="text-foreground font-medium">
                       {stats.weightedRating.toFixed(2)}
                     </span>
                   </div>
@@ -1218,12 +1159,12 @@ export default function StatsPage() {
                           {
                             name: "Rewatch",
                             value: stats.rewatchRate,
-                            fill: "#9333ea",
+                            fill: "var(--chart-1)",
                           },
                           {
                             name: "Nuevas",
                             value: 1 - stats.rewatchRate,
-                            fill: "#374151",
+                            fill: "var(--muted)",
                           },
                         ]}
                         dataKey="value"
@@ -1240,7 +1181,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Afinidad por Género (Top 3) */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow col-span-1">
+            <Card className="py-4 rounded-lg bg-card col-span-1">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <Award className="h-4 w-4 text-muted-foreground" />
@@ -1257,10 +1198,10 @@ export default function StatsPage() {
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
                           idx === 0
-                            ? "bg-yellow-500/20 text-yellow-500"
+                            ? "bg-highlight text-highlight-foreground"
                             : idx === 1
-                            ? "bg-gray-400/20 text-gray-400"
-                            : "bg-orange-700/20 text-orange-700"
+                            ? "bg-secondary text-secondary-foreground"
+                            : "bg-muted text-muted-foreground"
                         }`}
                       >
                         #{idx + 1}
@@ -1272,7 +1213,7 @@ export default function StatsPage() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-yellow-500">
+                        <div className="font-bold text-sm text-foreground">
                           ★ {item.avg.toFixed(1)}
                         </div>
                       </div>
@@ -1283,7 +1224,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Clásicos vs Modernos */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex gap-2 items-center">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
@@ -1294,7 +1235,7 @@ export default function StatsPage() {
                 <div className="space-y-2 flex-1">
                   <div className="flex justify-between text-xs">
                     <span className="flex items-center gap-1">
-                      <div className="w-2 h-2 rounded-full bg-blue-600"></div>{" "}
+                      <div className="w-2 h-2 rounded-full bg-chart-3"></div>{" "}
                       Clásicas
                     </span>
                     <span className="font-medium">
@@ -1303,7 +1244,7 @@ export default function StatsPage() {
                   </div>
                   <div className="flex justify-between text-xs">
                     <span className="flex items-center gap-1">
-                      <div className="w-2 h-2 rounded-full bg-pink-600"></div>{" "}
+                      <div className="w-2 h-2 rounded-full bg-chart-1"></div>{" "}
                       Modernas
                     </span>
                     <span className="font-medium">
@@ -1312,11 +1253,11 @@ export default function StatsPage() {
                   </div>
                   <div className="pt-2 text-xs text-muted-foreground border-t border-border/50 mt-2">
                     Avg:{" "}
-                    <span className="text-blue-400">
+                    <span className="text-foreground">
                       {stats.classicModern.avgClassic.toFixed(1)}
                     </span>{" "}
                     vs{" "}
-                    <span className="text-pink-400">
+                    <span className="text-foreground">
                       {stats.classicModern.avgModern.toFixed(1)}
                     </span>
                   </div>
@@ -1329,12 +1270,12 @@ export default function StatsPage() {
                           {
                             name: "Clásicas",
                             value: stats.classicModern.classic,
-                            fill: "#2563eb",
+                            fill: "var(--chart-3)",
                           },
                           {
                             name: "Modernas",
                             value: stats.classicModern.modern,
-                            fill: "#db2777",
+                            fill: "var(--chart-1)",
                           },
                         ]}
                         dataKey="value"
@@ -1348,7 +1289,7 @@ export default function StatsPage() {
               </CardContent>
             </Card>
             {/* Tendencia Duración vs Rating */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow">
+            <Card className="py-4 rounded-lg bg-card">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Activity className="h-4 w-4" />
@@ -1370,14 +1311,10 @@ export default function StatsPage() {
                       type="category"
                       dataKey="name"
                       width={100}
-                      tick={{ fontSize: 11 }}
+                      tick={{ fontSize: 12 }}
                     />
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      contentStyle={tooltipStyle}
                       formatter={(value: number) => [
                         `★ ${value.toFixed(2)}`,
                         "Rating Promedio",
@@ -1387,7 +1324,7 @@ export default function StatsPage() {
                       dataKey="rating"
                       radius={[0, 4, 4, 0]}
                       barSize={20}
-                      background={{ fill: "#374151" }}
+                      background={{ fill: "var(--muted)" }}
                     >
                       {durationCategories.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.fill} />
@@ -1396,7 +1333,7 @@ export default function StatsPage() {
                         dataKey="rating"
                         position="right"
                         formatter={(val: number) => val.toFixed(1)}
-                        style={{ fill: "#9ca3af", fontSize: 11 }}
+                        style={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                       />
                     </Bar>
                   </BarChart>
@@ -1404,7 +1341,7 @@ export default function StatsPage() {
               </CardContent>
             </Card>
             {/* Récords Personales */}
-            {stats.watchedMovies > 0 && <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2">
+            {stats.watchedMovies > 0 && <Card className="py-4 rounded-lg bg-card flex flex-col col-span-1 lg:col-span-2">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Award className="h-4 w-4" />
@@ -1414,8 +1351,8 @@ export default function StatsPage() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex flex-col gap-1 p-2 bg-blue-950/30 rounded border border-blue-900/50">
-                    <span className="text-xs text-blue-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película Más Larga
                     </span>
                     <span
@@ -1429,8 +1366,8 @@ export default function StatsPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 p-2 bg-pink-950/30 rounded border border-pink-900/50">
-                    <span className="text-xs text-pink-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película Más Corta
                     </span>
                     <span
@@ -1444,8 +1381,8 @@ export default function StatsPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 p-2 bg-yellow-950/30 rounded border border-yellow-900/50">
-                    <span className="text-xs text-yellow-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película con Mayor Rating
                     </span>
                     <span
@@ -1459,8 +1396,8 @@ export default function StatsPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 p-2 bg-red-950/30 rounded border border-red-900/50">
-                    <span className="text-xs text-red-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película con Menor Rating
                     </span>
                     <span
@@ -1474,8 +1411,8 @@ export default function StatsPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 p-2 bg-green-950/30 rounded border border-green-900/50">
-                    <span className="text-xs text-green-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película Vista Más Nueva
                     </span>
                     <span
@@ -1489,8 +1426,8 @@ export default function StatsPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 p-2 bg-gray-800/30 rounded border border-gray-700/50">
-                    <span className="text-xs text-gray-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película Vista Más Antigua
                     </span>
                     <span
@@ -1504,8 +1441,8 @@ export default function StatsPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 p-2 bg-purple-950/30 rounded border border-purple-900/50 col-span-1 sm:col-span-2">
-                    <span className="text-xs text-purple-400 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-col gap-1 p-2 rounded-lg border col-span-1 sm:col-span-2">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Película Más Repetida
                     </span>
                     <span
@@ -1525,7 +1462,7 @@ export default function StatsPage() {
         </section>
         {/* Segunda sección - Gráficos avanzados */}
         <section className="mt-20">
-          <h2 className="text-xl sm:text-2xl font-bold mb-4 flex items-center gap-2">
+          <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
             <BarChart3 className="w-6 h-6 text-primary" />
             Analítica & Gráficos Avanzados
           </h2>
@@ -1536,7 +1473,7 @@ export default function StatsPage() {
           </p>
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
             {/* Histograma de Ratings */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col">
+            <Card className="py-4 rounded-lg bg-card flex flex-col">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <BarChart3 className="h-4 w-4" />
@@ -1556,27 +1493,23 @@ export default function StatsPage() {
                     />
                     <XAxis
                       dataKey="bin"
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                     />
-                    <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                    <YAxis fontSize={12} tickLine={false} axisLine={false} />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      cursor={{ fill: "var(--muted)" }}
+                      contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="count" fill="#f59e42" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
             </Card>
 
             {/* Histograma de Duraciones */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col">
+            <Card className="py-4 rounded-lg bg-card flex flex-col">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Clock className="h-4 w-4" />
@@ -1596,7 +1529,7 @@ export default function StatsPage() {
                     />
                     <XAxis
                       dataKey="bin"
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                       interval={0}
@@ -1604,23 +1537,19 @@ export default function StatsPage() {
                       textAnchor="end"
                       height={60}
                     />
-                    <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                    <YAxis fontSize={12} tickLine={false} axisLine={false} />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      cursor={{ fill: "var(--muted)" }}
+                      contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="count" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
             </Card>
 
             {/* Afinidad por Género: Mini Ranking gráfico */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col">
+            <Card className="py-4 rounded-lg bg-card flex flex-col">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Star className="h-4 w-4" />
@@ -1642,33 +1571,29 @@ export default function StatsPage() {
                       opacity={0.1}
                       horizontal={false}
                     />
-                    <XAxis type="number" domain={[0, 10]} fontSize={10} hide />
+                    <XAxis type="number" domain={[0, 10]} fontSize={12} hide />
                     <YAxis
                       dataKey="genre"
                       type="category"
-                      fontSize={10}
+                      fontSize={12}
                       width={70}
                       tickLine={false}
                       axisLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      cursor={{ fill: "var(--muted)" }}
+                      contentStyle={tooltipStyle}
                       formatter={(val: number) => [
                         `★ ${val.toFixed(2)}`,
                         "Rating",
                       ]}
                     />
-                    <Bar dataKey="avg" fill="#60a5fa" radius={[0, 4, 4, 0]}>
+                    <Bar dataKey="avg" fill="var(--chart-3)" radius={[0, 4, 4, 0]}>
                       <LabelList
                         dataKey="avg"
                         position="right"
                         formatter={(val: number) => val.toFixed(1)}
-                        style={{ fill: "#9ca3af", fontSize: 10 }}
+                        style={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                       />
                     </Bar>
                   </BarChart>
@@ -1677,7 +1602,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Top años más vistos */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col">
+            <Card className="py-4 rounded-lg bg-card flex flex-col">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <BarChart3 className="h-4 w-4" />
@@ -1701,24 +1626,20 @@ export default function StatsPage() {
                     <YAxis
                       dataKey="year"
                       type="category"
-                      fontSize={10}
+                      fontSize={12}
                       width={40}
                       tickLine={false}
                       axisLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      cursor={{ fill: "var(--muted)" }}
+                      contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]}>
+                    <Bar dataKey="count" fill="var(--chart-5)" radius={[0, 4, 4, 0]}>
                       <LabelList
                         dataKey="count"
                         position="right"
-                        style={{ fill: "#9ca3af", fontSize: 10 }}
+                        style={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                       />
                     </Bar>
                   </BarChart>
@@ -1727,7 +1648,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Días de la semana */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col">
+            <Card className="py-4 rounded-lg bg-card flex flex-col">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Calendar className="h-4 w-4" />
@@ -1745,32 +1666,28 @@ export default function StatsPage() {
                     />
                     <XAxis
                       dataKey="day"
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      cursor={{ fill: "var(--muted)" }}
+                      contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
             </Card>
 
             {/* Distribución de Revisiones */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col">
+            <Card className="py-4 rounded-lg bg-card flex flex-col">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Eye className="h-4 w-4" />
@@ -1788,32 +1705,28 @@ export default function StatsPage() {
                     />
                     <XAxis
                       dataKey="times"
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      fontSize={10}
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      cursor={{ fill: "var(--muted)" }}
+                      contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="count" fill="#a21caf" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
             </Card>
 
             {/* Evolución de visualizaciones y rating */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
+            <Card className="py-4 rounded-lg bg-card flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <BarChart3 className="h-4 w-4" />
@@ -1840,30 +1753,26 @@ export default function StatsPage() {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#2563eb"
+                          stopColor="var(--chart-3)"
                           stopOpacity={0.8}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#2563eb"
+                          stopColor="var(--chart-3)"
                           stopOpacity={0}
                         />
                       </linearGradient>
                     </defs>
-                    <XAxis dataKey="month" />
+                    <XAxis dataKey="month" fontSize={12} />
                     <YAxis allowDecimals={false} />
                     <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      contentStyle={tooltipStyle}
                     />
                     <Area
                       type="monotone"
                       dataKey="count"
-                      stroke="#2563eb"
+                      stroke="var(--chart-3)"
                       fillOpacity={1}
                       fill="url(#colorViews)"
                     />
@@ -1873,7 +1782,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Evolución del rating */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
+            <Card className="py-4 rounded-lg bg-card flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Star className="h-4 w-4" />
@@ -1900,25 +1809,21 @@ export default function StatsPage() {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#f59e42"
+                          stopColor="var(--chart-2)"
                           stopOpacity={0.8}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#f59e42"
+                          stopColor="var(--chart-2)"
                           stopOpacity={0}
                         />
                       </linearGradient>
                     </defs>
-                    <XAxis dataKey="month" />
+                    <XAxis dataKey="month" fontSize={12} />
                     <YAxis domain={[0, 10]} />
                     <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      contentStyle={tooltipStyle}
                       formatter={(value: number) => [
                         `★ ${value.toFixed(2)}`,
                         "Rating Promedio",
@@ -1927,7 +1832,7 @@ export default function StatsPage() {
                     <Area
                       type="monotone"
                       dataKey="avg"
-                      stroke="#f59e42"
+                      stroke="var(--chart-2)"
                       fillOpacity={1}
                       fill="url(#colorRating)"
                     />
@@ -1937,7 +1842,7 @@ export default function StatsPage() {
             </Card>
 
             {/* Evolución del Rating por Duración */}
-            <Card className="py-4 rounded-lg shadow bg-card hover:shadow-xl transition-shadow flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
+            <Card className="py-4 rounded-lg bg-card flex flex-col col-span-1 lg:col-span-2 xl:col-span-3">
               <CardHeader>
                 <CardTitle className="flex gap-2 items-center">
                   <Activity className="h-4 w-4" />
@@ -1964,12 +1869,12 @@ export default function StatsPage() {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#8884d8"
+                          stopColor="var(--chart-5)"
                           stopOpacity={0.8}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#8884d8"
+                          stopColor="var(--chart-5)"
                           stopOpacity={0}
                         />
                       </linearGradient>
@@ -1978,11 +1883,7 @@ export default function StatsPage() {
                     <YAxis domain={[0, 10]} />
                     <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#1f2937",
-                        borderColor: "#374151",
-                        color: "#f3f4f6",
-                      }}
+                      contentStyle={tooltipStyle}
                       formatter={(value: number) => [
                         `★ ${value.toFixed(2)}`,
                         "Rating Promedio",
@@ -1992,7 +1893,7 @@ export default function StatsPage() {
                     <Area
                       type="monotone"
                       dataKey="avgRating"
-                      stroke="#8884d8"
+                      stroke="var(--chart-5)"
                       fillOpacity={1}
                       fill="url(#colorRatingDuration)"
                     />

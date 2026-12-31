@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Profile**: favorite titles, recently watched, reviews, lists, watchlist preview and counts.
+- **Social**: friend activity feed, people search on the main view, friend opinions on each title page.
+- **Privacy**: settings for a public profile and for watch activity.
+- **Dónde ver**: movie and series pages show the streaming platforms per country on demand. Data comes from JustWatch through TMDB. Set `TMDB_API_KEY` on the server. Without the key, the page shows a JustWatch search link.
+- **Letterboxd**: import watched films, ratings, reviews and watchlist from the export `.zip`. Export watched films as CSV.
+- Welcome panel for guests, import prompt for new accounts, and a random pick from the watchlist.
+
+### Fixed
+
+- **Privacy**: the server now applies the public profile setting. It does not send emails of other users.
+- **Security**: an email change needs the current password. Delete of a chat hides it only for that user.
+- **Server**: the image cache has a size limit.
+- **Stats**: long profile tags stay inside the card.
+- **Security**: refresh tokens no longer work as access tokens. Social and profile responses no longer include emails of pending requests or token hashes.
+- **Data**: a failed episode fetch no longer marks series as complete.
+- **UI**: guest actions open the login window, errors show a retry button, labels are in Spanish, and mobile navigation is complete.
+
+### Removed
+
+- Notification, privacy, language and region settings that had no effect.
+
 ## [2.8.5] - 2026-05-16
 
 ### Improved

@@ -100,12 +100,13 @@ export async function addOrIncrementWatched(req: Request, res: Response) {
   await ensureMediaInCache(movieId);
 
   const found = user.moviesWatched.find((item) => item.movieId === movieId);
+  const dates: string[] = [...new Set<string>(watchedAt ?? [])];
   let newMovieData;
 
   if (found) {
     // count only dates not seen before, so a retried request does not inflate the count
     const known = new Set(found.watchedAt || []);
-    const fresh = (watchedAt ?? []).filter((d: string) => !known.has(d));
+    const fresh = dates.filter((d) => !known.has(d));
     found.count += watchedAt ? fresh.length : 1;
     if (fresh.length > 0) {
       found.watchedAt = [...known, ...fresh].sort();
@@ -113,9 +114,9 @@ export async function addOrIncrementWatched(req: Request, res: Response) {
   } else {
     user.moviesWatched.push({
       movieId,
-      count: watchedAt?.length ?? 1,
+      count: dates.length || 1,
       duration,
-      watchedAt: watchedAt || [],
+      watchedAt: dates,
     });
   }
   await user.save();

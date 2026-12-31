@@ -79,7 +79,7 @@ export function GlobalExtras() {
       {!online && (
         <div
           role="status"
-          className="fixed top-0 inset-x-0 z-[60] flex items-center justify-center gap-2 bg-destructive px-4 py-1.5 text-xs font-semibold text-white"
+          className="fixed top-0 inset-x-0 z-[60] flex items-center justify-center gap-2 bg-destructive px-4 py-1.5 text-xs font-semibold text-background"
         >
           <WifiOff className="h-3.5 w-3.5" />
           Sin conexión. Algunas funciones no estarán disponibles.
@@ -99,7 +99,7 @@ export function GlobalExtras() {
           type="button"
           aria-label="Volver arriba"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="fixed right-4 bottom-24 lg:bottom-6 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-110 active:scale-95"
+          className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-6 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
         >
           <ArrowUp className="h-5 w-5" />
         </button>

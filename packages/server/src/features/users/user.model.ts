@@ -75,6 +75,7 @@ export interface IUser extends Document {
     createdAt: Date;
     updatedAt: Date;
   }[];
+  favorites: { mediaId: string; mediaType: "movie" | "series" }[];
   publicKey?: string;
   refreshToken?: string;
   refreshTokens: string[];
@@ -144,6 +145,13 @@ const userSchema = new Schema<IUser>({
     region: { type: String, default: "España" },
   },
   publicKey: { type: String, default: "" },
+  favorites: [
+    {
+      _id: false,
+      mediaId: { type: String, required: true },
+      mediaType: { type: String, enum: ["movie", "series"], required: true },
+    },
+  ],
   refreshToken: { type: String }, // legacy single-session token, migrated on next refresh
   refreshTokens: { type: [String], default: [] }, // sha256 of each active session (max 5)
   reviews: [

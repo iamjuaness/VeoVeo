@@ -9,7 +9,6 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "../../../shared/components/ui/button";
-import { Card } from "../../../shared/components/ui/card";
 import { Badge } from "../../../shared/components/ui/badge";
 import { Checkbox } from "../../../shared/components/ui/checkbox";
 import { Progress } from "../../../shared/components/ui/progress";
@@ -63,10 +62,6 @@ export function SeasonAccordion({
   }>({});
   const [isProcessingSeason, setIsProcessingSeason] = useState(false);
 
-  /* State for pagination */
-  const [nextPageToken, setNextPageToken] = useState<string | undefined>(
-    undefined
-  );
   // Initialize with metadata count, updated by API fetch
   const [totalEpisodesCount, setTotalEpisodesCount] = useState<number>(
     season.episodeCount || 0
@@ -100,7 +95,6 @@ export function SeasonAccordion({
           } while (currentPageToken);
 
           setEpisodes(seasonNumber === 0 ? numberSpecials(allEpisodes) : allEpisodes);
-          setNextPageToken(undefined); // All loaded
         } catch (err) {
           console.error("Error loading episodes:", err);
         } finally {
@@ -111,19 +105,6 @@ export function SeasonAccordion({
       loadAllEpisodes();
     }
   }, [isOpen, seriesId, season.season]);
-
-  const loadMoreEpisodes = () => {
-    // No longer needed since we auto-load all, but keep for compatibility
-    if (!nextPageToken) return;
-    setLoading(true);
-    getSeasonEpisodes(seriesId, season.season, nextPageToken)
-      .then((data) => {
-        setEpisodes((prev) => [...prev, ...data.episodes]);
-        setNextPageToken(data.nextPageToken);
-      })
-      .catch((err) => console.error("Error loading more episodes:", err))
-      .finally(() => setLoading(false));
-  };
 
   // Sync with prop updates if they change
   useEffect(() => {
@@ -290,7 +271,7 @@ export function SeasonAccordion({
   const isSeasonFullyWatched = totalCount > 0 && watchedCount >= totalCount;
 
   const formatDate = (date: { year: number; month: number; day: number }) => {
-    if (!date) return "N/A";
+    if (!date) return "Sin fecha";
     return `${date.day}/${date.month}/${date.year}`;
   };
 
@@ -304,9 +285,10 @@ export function SeasonAccordion({
       <Button
         variant="ghost"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full justify-between p-4 hover:bg-muted/50 transition-colors"
+        aria-expanded={isOpen}
+        className="h-auto min-h-14 w-full justify-between whitespace-normal p-4"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-bold">
             {seasonNumber === 0 ? "Especiales" : `Temporada ${seasonNumber}`}
           </span>
@@ -314,7 +296,7 @@ export function SeasonAccordion({
             {totalCount} episodios
           </Badge>
           {user && watchedCount > 0 && (
-            <Badge variant="default" className="text-xs bg-green-600">
+            <Badge variant="default" className="border-0 bg-watched text-background">
               {watchedCount}/{totalCount} vistos
             </Badge>
           )}
@@ -338,9 +320,8 @@ export function SeasonAccordion({
               </div>
               {!isSeasonFullyWatched && episodes.length > 0 && (
                   <Button
-                    size="sm"
                     variant="outline"
-                    className="w-full text-xs h-8 border-primary/20 hover:bg-primary/10 text-primary"
+                    className="h-10 w-full"
                     onClick={markEntireSeasonWatched}
                     disabled={isProcessingSeason}
                   >
@@ -352,9 +333,8 @@ export function SeasonAccordion({
               )}
               {isSeasonFullyWatched && (
                 <Button
-                  size="sm"
                   variant="outline"
-                  className="w-full text-xs h-8 border-primary/20 hover:bg-primary/10 text-primary mt-2"
+                  className="h-10 w-full"
                   onClick={markEntireSeasonWatched}
                   disabled={isProcessingSeason}
                 >
@@ -385,13 +365,8 @@ export function SeasonAccordion({
                 const count = watchedData?.count || (isWatched ? 1 : 0);
 
                 return (
-                  <Card
-                    key={episode.id}
-                    className={`border-0 rounded-none bg-transparent hover:bg-muted/30 transition-colors ${
-                      isWatched ? "opacity-90" : ""
-                    }`}
-                  >
-                    <div className="p-4 flex gap-4">
+                  <div key={episode.id}>
+                    <div className="flex gap-3 p-4 sm:gap-4">
                       {user && (
                         <div className="flex flex-col items-center gap-2 pt-1">
                           {loadingEpisodes[episode.episodeNumber] ? (
@@ -402,18 +377,20 @@ export function SeasonAccordion({
                               onCheckedChange={() =>
                                 toggleEpisodeWatched(episode.episodeNumber)
                               }
-                              className="mt-1"
+                              aria-label={`Visto: ${episode.title}`}
+                              className="relative mt-1 size-5 after:absolute after:-inset-2.5"
                             />
                           )}
                           {isWatched && (
                             <div className="flex flex-col items-center">
-                              <span className="text-[10px] text-muted-foreground font-mono">
+                              <span className="text-xs text-muted-foreground">
                                 x{count}
                               </span>
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-5 w-5 rounded-full hover:bg-muted"
+                                  className="h-10 w-10"
+                                  aria-label={`Ver otra vez: ${episode.title}`}
                                   disabled={loadingEpisodes[episode.episodeNumber]}
                                   onClick={() =>
                                     toggleEpisodeWatched(
@@ -436,7 +413,7 @@ export function SeasonAccordion({
 
                       {/* Episode image */}
                       {episode.primaryImage && (
-                        <div className="shrink-0 w-32 h-20 rounded-md overflow-hidden bg-muted">
+                        <div className="h-14 w-20 shrink-0 sm:h-20 sm:w-32 rounded-md overflow-hidden bg-muted">
                           <img
                             src={episode.primaryImage.url}
                             alt={episode.title}
@@ -445,14 +422,12 @@ export function SeasonAccordion({
                       )}
 
                       {/* Episode info */}
-                      <div className="flex-1 space-y-2">
+                      <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <h4
                               className={`font-semibold text-sm ${
-                                isWatched
-                                  ? "line-through text-muted-foreground"
-                                  : ""
+                                isWatched ? "text-muted-foreground" : ""
                               }`}
                             >
                               {seasonNumber === 0 ? "★" : `${episode.episodeNumber}.`} {episode.title}
@@ -467,13 +442,13 @@ export function SeasonAccordion({
                                 variant="secondary"
                                 className="gap-1 shrink-0"
                               >
-                                <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+                                <Star className="w-3 h-3 fill-highlight text-highlight" />
                                 {episode.rating.aggregateRating.toFixed(1)}
                               </Badge>
                             )}
                         </div>
 
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                           {episode.releaseDate && (
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3" />
@@ -489,7 +464,7 @@ export function SeasonAccordion({
                           {isWatched && (
                             <Badge
                               variant="default"
-                              className="bg-green-600 text-xs"
+                              className="border-0 bg-watched text-background"
                             >
                               Visto {count > 1 ? `(${count})` : ""}
                             </Badge>
@@ -497,23 +472,10 @@ export function SeasonAccordion({
                         </div>
                       </div>
                     </div>
-                  </Card>
+                  </div>
                 );
               })}
 
-              {/* Load More Button */}
-              {nextPageToken && (
-                <div className="p-4 text-center">
-                  <Button
-                    variant="outline"
-                    onClick={loadMoreEpisodes}
-                    disabled={loading}
-                    className="w-full"
-                  >
-                    {loading ? "Cargando..." : "Cargar más episodios"}
-                  </Button>
-                </div>
-              )}
             </div>
           )}
         </div>

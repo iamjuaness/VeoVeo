@@ -12,23 +12,26 @@ export async function updateUserProfile(data: {
   email?: string;
   bio?: string;
   selectedAvatar?: string;
+  currentPassword?: string;
 }) {
   const response = await apiClient(`${API_BASE_URL}api/user/profile`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
-  if (!response.ok) throw new Error("Failed to update profile");
+  if (!response.ok) {
+    const messages: Record<number, string> = {
+      403: "La contraseña actual no es correcta",
+      409: "Ese email ya está registrado",
+    };
+    throw new Error(messages[response.status] ?? "No se pudo actualizar el perfil");
+  }
   return response.json();
 }
 
-export async function updateUserSettings(data: {
-  notificationPreferences?: any;
-  privacyPreferences?: any;
-  appearancePreferences?: any;
-}) {
+export async function updatePrivacy(privacyPreferences: { publicProfile?: boolean; showActivity?: boolean }) {
   const response = await apiClient(`${API_BASE_URL}api/user/settings`, {
     method: "PATCH",
-    body: JSON.stringify(data),
+    body: JSON.stringify({ privacyPreferences }),
   });
   if (!response.ok) throw new Error("Failed to update settings");
   return response.json();

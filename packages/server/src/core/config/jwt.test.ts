@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import jwt from 'jsonwebtoken';
 import { signAccessToken, signRefreshToken, verifyToken, verifyRefreshToken } from './jwt.js';
 
 describe('JWT Utility tests', () => {
@@ -33,6 +34,17 @@ describe('JWT Utility tests', () => {
 
     const decoded = verifyRefreshToken(token);
     expect(decoded.id).toBe(mockUser.id);
+  });
+
+  it('should reject a refresh token as access token when the secrets are equal', () => {
+    delete process.env.JWT_REFRESH_SECRET;
+    const secret = process.env.JWT_SECRET!;
+    expect(() => verifyToken(signRefreshToken(mockUser.id))).toThrow();
+    // refresh tokens issued before the claim
+    expect(() => verifyToken(jwt.sign({ id: mockUser.id, jti: 'a' }, secret))).toThrow();
+    // access tokens issued before the claim stay valid
+    expect(verifyToken(jwt.sign({ id: mockUser.id, email: mockUser.email }, secret)).id).toBe(mockUser.id);
+    process.env.JWT_REFRESH_SECRET = 'test_jwt_refresh_secret_123456';
   });
 
   it('should throw an error for an invalid token', () => {

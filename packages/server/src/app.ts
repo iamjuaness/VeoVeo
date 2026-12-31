@@ -8,6 +8,7 @@ import userRouter from "./features/users/user.routes.js";
 import imbdRouter from "./features/movies/imdb.routes.js";
 import socialRouter from "./features/social/social.routes.js";
 import imagesRouter from "./features/images/images.routes.js";
+import watchRouter from "./features/watch/watch.routes.js";
 import http from "http";
 import { Server } from "socket.io";
 import type { Request, Response, NextFunction } from "express";
@@ -38,6 +39,7 @@ app.use("/api/user", userRouter);
 app.use("/api/imbd", imbdRouter);
 app.use("/api/social", socialRouter);
 app.use("/api/images", imagesRouter);
+app.use("/api/watch", watchRouter);
 
 // Only authenticated sockets, and only into their own room
 io.use((socket, next) => {

@@ -122,44 +122,44 @@ export const AddToListModal: React.FC<AddToListModalProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-[400px] rounded-3xl p-0 overflow-hidden border-none shadow-2xl">
+        <DialogContent className="sm:max-w-sm gap-0 p-0 text-left">
           <div className="p-6 pb-2">
             <DialogHeader>
-              <DialogTitle className="text-2xl font-black tracking-tight uppercase italic">
+              <DialogTitle className="">
                 Añadir a lista
               </DialogTitle>
-              <DialogDescription className="text-xs font-medium">
+              <DialogDescription className="text-sm">
                 Organiza "{mediaTitle}" en tus colecciones personales.
               </DialogDescription>
             </DialogHeader>
           </div>
 
-          <div className="px-6 py-4 space-y-3 max-h-[350px] overflow-y-auto scrollbar-hide bg-muted/20">
+          <div className="px-6 py-4 space-y-3 max-h-[350px] overflow-y-auto scrollbar-hide ">
             {loading ? (
               <div 
-                className="py-20 flex flex-col items-center justify-center space-y-4"
+                className="py-12 flex flex-col items-center justify-center space-y-4"
                 aria-live="polite"
               >
                 <Loader2 className="w-10 h-10 text-primary animate-spin" aria-hidden="true" />
-                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground animate-pulse">
+                <p className="text-sm text-muted-foreground">
                   Cargando tus listas...
                 </p>
               </div>
             ) : lists.length === 0 ? (
-              <div className="text-center py-12 px-4 border-2 border-dashed border-primary/10 rounded-3xl bg-background/50">
-                <div className="bg-primary/5 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" aria-hidden="true">
-                  <ListIcon className="w-8 h-8 text-primary/20" />
+              <div className="text-center py-12 px-4 border border-dashed rounded-xl">
+                <div className="w-12 h-12 flex items-center justify-center mx-auto mb-4" aria-hidden="true">
+                  <ListIcon className="w-8 h-8 text-muted-foreground" />
                 </div>
-                <h4 className="font-bold mb-1">BIBLIOTECA VACÍA</h4>
+                <h4 className="font-bold mb-1">Aún no tienes listas</h4>
                 <p className="text-xs text-muted-foreground mb-6">
-                  Aún no has creado ninguna lista personalizada.
+                  Crea una para guardar este título.
                 </p>
                 <Button
                   onClick={() => setIsCreateModalOpen(true)}
-                  className="w-full rounded-2xl font-black h-12 shadow-lg shadow-primary/20 transition-all active:scale-95"
+                  className="w-full"
                 >
                   <PlusCircle className="w-5 h-5 mr-2" aria-hidden="true" />
-                  CREAR MI PRIMERA LISTA
+                  Crear lista
                 </Button>
               </div>
             ) : (
@@ -167,13 +167,13 @@ export const AddToListModal: React.FC<AddToListModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(true)}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl border-2 border-dashed border-primary/20 hover:border-primary/40 hover:bg-primary/5 transition-all group mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50"
+                  className="w-full flex items-center gap-3 p-3 rounded-lg border border-dashed hover:bg-accent group mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50"
                   aria-label="Crear nueva lista"
                 >
-                  <div className="bg-primary/10 p-2 rounded-xl group-hover:bg-primary group-hover:text-white transition-colors" aria-hidden="true">
-                    <Plus className="w-5 h-5 text-primary group-hover:text-white" />
+                  <div className="p-2" aria-hidden="true">
+                    <Plus className="w-5 h-5 text-primary" />
                   </div>
-                  <span className="font-black text-sm uppercase italic">
+                  <span className="font-semibold text-sm">
                     Crear nueva lista
                   </span>
                 </button>
@@ -192,26 +192,26 @@ export const AddToListModal: React.FC<AddToListModalProps> = ({
                         onClick={() => handleAddToList(list)}
                         disabled={alreadyInList || isAdding}
                         aria-label={alreadyInList ? `Ya está en la lista ${list.title}` : `Añadir a la lista ${list.title}`}
-                        className={`w-full flex items-center justify-between p-4 rounded-2xl border-2 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                        className={`w-full flex items-center justify-between p-3 rounded-lg border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50 ${
                           alreadyInList
-                            ? "bg-primary/5 border-primary/20 opacity-80 cursor-default"
-                            : "bg-background border-primary/5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5"
+                            ? "bg-accent cursor-default"
+                            : "hover:border-primary"
                         }`}
                         role="listitem"
                       >
                         <div className="flex items-center gap-3">
                           <div
-                            className={`p-2 rounded-xl transition-colors ${alreadyInList ? "bg-primary text-white" : "bg-muted/50 text-primary"}`}
+                            className={`p-2 rounded-lg ${alreadyInList ? "bg-primary text-primary-foreground" : "bg-muted text-primary"}`}
                             aria-hidden="true"
                           >
                             <ListIcon className="w-4 h-4" />
                           </div>
                           <div className="text-left">
-                            <p className="font-black text-sm line-clamp-1 uppercase italic">
+                            <p className="font-semibold text-sm line-clamp-1">
                               {list.title}
                             </p>
-                            <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter">
-                              {list.items.length} ELEMENTOS
+                            <p className="text-xs text-muted-foreground">
+                              {list.items.length} elementos
                             </p>
                           </div>
                         </div>
@@ -233,7 +233,7 @@ export const AddToListModal: React.FC<AddToListModalProps> = ({
           <div className="p-4 bg-background">
             <Button
               variant="ghost"
-              className="w-full rounded-2xl font-black uppercase text-xs h-12"
+              className="w-full"
               onClick={() => onOpenChange(false)}
             >
               Cerrar

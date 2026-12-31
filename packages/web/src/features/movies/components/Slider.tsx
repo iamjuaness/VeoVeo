@@ -1,163 +1,101 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  Star,
-  Play,
-  Eye,
-  Clock,
-} from "lucide-react";
-import type { Movie } from "../../../interfaces/Movie";
-import { Badge } from "../../../shared/components/ui/badge";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "../../../shared/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { genreLabel } from "../../../shared/lib/genres";
+import { useSwipe } from "../../../shared/lib/useSwipe";
 
-interface SliderProps {
-  featuredMovies: Movie[];
-  currentSlide: number;
-  prevSlide: () => void;
-  nextSlide: () => void;
-  goToSlide: (index: number) => void;
-  toggleWatchLater: (id: number) => void;
+interface Slide {
+  id: string;
+  title: string;
+  poster?: string;
+  backdrop?: string;
+  description?: string;
+  year?: number;
+  endYear?: number | null;
+  rating: number;
+  genres: string[];
 }
 
-export function Slider({
-  featuredMovies,
-  currentSlide,
-  prevSlide,
-  nextSlide,
-  goToSlide,
-}: SliderProps) {
-  const navigate = useNavigate();
+/** Featured titles: one calm slide at a time. Films and series. */
+export function Slider({ items, basePath }: { items: Slide[]; basePath: "/movie" | "/series" }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = items.length;
+  const step = (delta: number) => setIndex((i) => (i + delta + count) % count);
+  const swipe = useSwipe(() => step(-1), () => step(1));
+
+  useEffect(() => {
+    if (paused || count < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % count), 7000);
+    return () => clearInterval(timer);
+  }, [paused, count, index]);
+
+  if (count === 0) return null;
+  // The list can shrink between renders
+  const item = items[index % count];
+  const image = item.poster || item.backdrop || "/placeholder.svg";
+  const to = `${basePath}/${item.id}`;
+  const meta = [
+    item.year ? `${item.year}${item.endYear ? `–${item.endYear}` : ""}` : "",
+    item.genres?.[0] && genreLabel(item.genres[0]),
+  ].filter(Boolean).join(" · ");
 
   return (
-    <div className="relative mb-8 rounded-2xl overflow-hidden shadow-2xl group">
-      <div className="relative h-72 md:h-96 lg:h-[450px]">
-        {featuredMovies.map((movie, index) => (
-          <div
-            key={movie.id}
-            className={`absolute inset-0 transition-all duration-700 ${
-              index === currentSlide
-                ? "opacity-100 scale-100"
-                : "opacity-0 scale-105"
-            }`}
-          >
-            <div
-              className="relative h-full cursor-pointer"
-              onClick={() =>
-                navigate(`/movie/${featuredMovies[currentSlide].id}`)
-              }
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  navigate(`/movie/${featuredMovies[currentSlide].id}`);
-                }
-              }}
+    <section
+      aria-roledescription="carrusel"
+      aria-label="Destacados"
+      className="relative overflow-hidden rounded-xl bg-black text-white"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" />
+      <div className="absolute inset-0 bg-black/70" />
+
+      <div className="relative flex h-60 items-center gap-4 px-4 pt-4 sm:h-80 sm:gap-8 sm:px-8 sm:pt-6" {...swipe}>
+        <Link to={to} tabIndex={-1} aria-hidden="true" className="h-full shrink-0">
+          <img src={image} alt="" className="aspect-2/3 h-full rounded-lg object-cover" />
+        </Link>
+        <div className="min-w-0">
+          <p className="mb-2 flex flex-wrap items-center gap-2 text-sm text-white/80">
+            <span className="flex items-center gap-1 font-semibold text-white">
+              <Star className="h-4 w-4 fill-highlight text-highlight" aria-hidden="true" />
+              {item.rating.toFixed(1)}
+            </span>
+            {meta}
+          </p>
+          <h2 className="line-clamp-3 text-xl font-extrabold leading-tight sm:text-4xl">{item.title}</h2>
+          <p className="mt-2 hidden max-w-xl text-white/80 sm:line-clamp-3">{item.description}</p>
+          <Button asChild className="mt-4">
+            <Link to={to}>Ver detalles</Link>
+          </Button>
+        </div>
+      </div>
+
+      {count > 1 && (
+        <div className="relative flex items-center justify-center gap-1 py-1">
+          <Button variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15" onClick={() => step(-1)} aria-label="Anterior">
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          {items.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`Destacado ${i + 1}: ${s.title}`}
+              aria-current={i === index % count}
+              className="flex h-10 w-7 items-center justify-center"
             >
-              <img
-                src={movie.backdrop || "/placeholder.svg"}
-                alt={movie.title}
-                className="object-cover w-full h-full absolute inset-0 transition-transform duration-700 group-hover:scale-105"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-
-              <div className="absolute inset-0 flex flex-col justify-center items-start p-4 sm:p-6 md:p-10 lg:p-12 pb-14 sm:pb-20 md:pb-24">
-                <div className="max-w-3xl text-left w-full">
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-3 sm:mb-4">
-                    <Badge className="bg-yellow-500/90 hover:bg-yellow-600 text-black font-bold backdrop-blur-sm">
-                      <Star className="w-4 h-4 mr-1 fill-current" />
-                      {movie.rating.toFixed(1)}
-                    </Badge>
-                    <Badge
-                      variant="secondary"
-                      className="backdrop-blur-sm bg-white/20 text-white border-0"
-                    >
-                      {movie.genres[0]}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className="text-white border-white/50 backdrop-blur-sm"
-                    >
-                      {movie.year}
-                    </Badge>
-
-                    {movie.watchCount > 0 && (
-                      <Badge className="bg-green-500/90 hover:bg-green-600 text-black font-bold backdrop-blur-sm">
-                        <Eye className="w-4 h-4 mr-1" />
-                        Vista{" "}
-                        {movie.watchCount > 1 ? `(${movie.watchCount}x)` : ""}
-                      </Badge>
-                    )}
-
-                    {movie.watchLater && (
-                      <Badge className="bg-blue-500/90 hover:bg-blue-600 text-white font-bold backdrop-blur-sm">
-                        <Clock className="w-4 h-4 mr-1" />
-                        Pendiente
-                      </Badge>
-                    )}
-                  </div>
-
-                  <h2 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-extrabold line-clamp-2 text-white drop-shadow-2xl mb-4 leading-tight">
-                    {movie.title}
-                  </h2>
-
-                  <p className="text-sm md:text-base text-white/90 mb-4 sm:mb-6 line-clamp-2 max-w-2xl drop-shadow-lg">
-                    {movie.description}
-                  </p>
-
-                  <Button
-                    size="lg"
-                    className="gap-2 bg-white text-black hover:bg-white/90 font-bold shadow-xl hover:scale-105 transition-transform"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/movie/${featuredMovies[currentSlide].id}`);
-                    }}
-                  >
-                    <Play className="w-5 h-5 fill-current" />
-                    Ver Detalles
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Controles del slider */}
-      <Button
-        variant="outline"
-        size="icon"
-        className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/60 border-white/30 text-white hover:bg-black/80 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all hover:scale-110"
-        onClick={prevSlide}
-      >
-        <ChevronLeft className="w-5 h-5" />
-      </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/60 border-white/30 text-white hover:bg-black/80 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all hover:scale-110"
-        onClick={nextSlide}
-      >
-        <ChevronRight className="w-5 h-5" />
-      </Button>
-
-      {/* Indicadores */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
-        {featuredMovies.map((_, index) => (
-          <button
-            key={index}
-            onClick={() => goToSlide(index)}
-            className={`relative h-1.5 rounded-full transition-all before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] ${
-              index === currentSlide
-                ? "bg-white w-10"
-                : "bg-white/50 w-6 hover:bg-white/70"
-            }`}
-            aria-label={`Go to slide ${index + 1}`}
-          />
-        ))}
-      </div>
-    </div>
+              <span className={`h-1.5 rounded-full ${i === index % count ? "w-5 bg-white" : "w-1.5 bg-white/50"}`} />
+            </button>
+          ))}
+          <Button variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15" onClick={() => step(1)} aria-label="Siguiente">
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }

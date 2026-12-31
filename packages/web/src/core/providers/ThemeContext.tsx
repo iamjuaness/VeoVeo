@@ -17,23 +17,25 @@ interface ThemeProviderProps {
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("theme") === "dark";
+      const stored = localStorage.getItem("theme");
+      if (stored) return stored === "dark";
+      return !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     }
     return false;
   });
 
   const toggleTheme = () => {
-    setIsDarkMode((prev) => !prev);
+    // Store only an explicit choice, so the system setting applies until then
+    localStorage.setItem("theme", isDarkMode ? "light" : "dark");
+    setIsDarkMode(!isDarkMode);
   };
 
   useEffect(() => {
     const root = window.document.documentElement;
     if (isDarkMode) {
       root.classList.add("dark");
-      localStorage.setItem("theme", "dark");
     } else {
       root.classList.remove("dark");
-      localStorage.setItem("theme", "light");
     }
   }, [isDarkMode]);
 

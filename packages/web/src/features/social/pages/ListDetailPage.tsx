@@ -1,19 +1,16 @@
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Button } from "../../../shared/components/ui/button";
-import { Card } from "../../../shared/components/ui/card";
-import { Badge } from "../../../shared/components/ui/badge";
+import { AppHeader } from "../../../shared/components/layout/AppHeader";
 import {
   ArrowLeft,
   Trash2,
   Heart,
-  Calendar,
   Globe,
   Lock,
   Loader2,
   Film,
   Tv,
-  ExternalLink,
   MoreVertical,
   Edit2,
   Share2,
@@ -21,7 +18,6 @@ import {
   ChevronRight,
   CheckCircle2,
   PlayCircle,
-  Clock,
 } from "lucide-react";
 import { useMovies } from "../../movies/context/MoviesContext";
 import { useSeries } from "../../series/context/SeriesContext";
@@ -37,6 +33,9 @@ import { useAuth } from "../../../features/auth/hooks/useAuth";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
+import { useGoBack } from "../../../shared/lib/useGoBack";
+import { RetryError } from "../../../shared/components/common/RetryError";
+import { LoginRequired } from "../../../shared/components/common/LoginRequired";
 import { CreateListModal } from "../components/lists/CreateListModal";
 import {
   DropdownMenu,
@@ -51,6 +50,8 @@ export default function ListDetailPage() {
   const shareToken = searchParams.get("token") || undefined;
   const navigate = useNavigate();
   const { user } = useAuth();
+  const goBack = useGoBack(user ? "/social" : "/home");
+  const [loadError, setLoadError] = useState("");
 
   const [list, setList] = useState<CustomList | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,16 +75,17 @@ export default function ListDetailPage() {
       fetchList();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, user?.id]);
 
   const fetchList = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const data = await getListById(id!, shareToken);
       setList(data);
-    } catch {
-      toast.error("Error al cargar la lista");
-      navigate("/social");
+    } catch (err) {
+      setList(null);
+      setLoadError((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -188,7 +190,23 @@ export default function ListDetailPage() {
     );
   }
 
-  if (!list) return null;
+  if (!list) {
+    // A guest can own the private list: offer the login first
+    if (!user && /^(401|403)/.test(loadError)) return <LoginRequired />;
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4 text-center">
+        <h1 className="text-2xl font-bold">Lista no disponible</h1>
+        {/^(401|403|404)/.test(loadError) ? (
+          <p className="text-muted-foreground my-4">Es privada o ya no existe.</p>
+        ) : (
+          <RetryError message="Revisa tu conexión." onRetry={fetchList} />
+        )}
+        <Button variant="ghost" onClick={goBack}>
+          Volver
+        </Button>
+      </div>
+    );
+  }
 
   const isOwner = user?.id === list.userId;
   const hasLiked = user && list.likes.includes(user.id);
@@ -206,172 +224,70 @@ export default function ListDetailPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28 lg:pb-8">
-      <div className="relative overflow-hidden bg-muted/30 border-b">
-        <div className="absolute inset-0 bg-linear-to-b from-primary/5 to-transparent" />
+      <AppHeader />
+      <main className="container mx-auto px-4 pt-20">
+        <Button variant="ghost" onClick={goBack} className="-ml-3 mb-4">
+          <ArrowLeft /> Volver
+        </Button>
 
-        <div className="container mx-auto px-4 py-12 relative z-10">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(-1)}
-            className="mb-8 gap-2 rounded-xl"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            VOLVER
-          </Button>
+        <header className="space-y-3 border-b pb-6">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            {list.isPublic ? <Globe className="size-4" /> : <Lock className="size-4" />}
+            {list.isPublic ? "Pública" : "Privada"} · actualizada{" "}
+            {formatDistanceToNow(new Date(list.updatedAt), { addSuffix: true, locale: es })}
+          </p>
+          <h1 className="text-3xl font-extrabold break-words sm:text-4xl">{list.title}</h1>
+          {list.description && <p className="max-w-2xl text-muted-foreground">{list.description}</p>}
+          <p className="text-sm text-muted-foreground">
+            {movies.length} películas · {seriesCount} series
+            {totalSecs > 0 && ` · ${formatSecs(totalSecs)} de películas`}
+            {totalSecs > 0 && user && pendingSecs > 0 && pendingSecs < totalSecs && ` · ${formatSecs(pendingSecs)} pendientes`}
+          </p>
 
-          <div className="flex flex-col md:flex-row gap-8 items-start">
-            <div className="w-40 sm:w-48 md:w-64 mx-auto md:mx-0 aspect-square rounded-3xl overflow-hidden bg-muted border shadow-2xl shrink-0 grid grid-cols-2">
-              {list.items.slice(0, 4).map((item, i) => (
-                <img
-                  key={i}
-                  src={item.mediaPoster || "/placeholder.svg"}
-                  className="w-full h-full object-cover"
-                  alt="" loading="lazy" decoding="async" />
-              ))}
-              {list.items.length === 0 && (
-                <div className="col-span-2 flex items-center justify-center text-muted-foreground">
-                  <Film className="w-12 h-12 opacity-20" />
-                </div>
-              )}
+          {user && list.items.length > 0 && (
+            <div className="max-w-md space-y-1.5">
+              <p className="text-xs font-semibold">
+                Tu progreso: {watchedCount}/{list.items.length} vistas
+              </p>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div className="h-full bg-watched" style={{ width: `${(watchedCount / list.items.length) * 100}%` }} />
+              </div>
             </div>
+          )}
 
-            <div className="flex-1 space-y-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge
-                  variant={list.isPublic ? "outline" : "secondary"}
-                  className="rounded-lg gap-1.5 px-3 py-1 uppercase font-black text-[10px]"
-                >
-                  {list.isPublic ? (
-                    <Globe className="w-3 h-3" />
-                  ) : (
-                    <Lock className="w-3 h-3" />
-                  )}
-                  {list.isPublic ? "Pública" : "Privada"}
-                </Badge>
-                <Badge
-                  variant="secondary"
-                  className="rounded-lg gap-1.5 px-3 py-1 uppercase font-black text-[10px]"
-                >
-                  <Calendar className="w-3 h-3" />
-                  {formatDistanceToNow(new Date(list.updatedAt), {
-                    addSuffix: true,
-                    locale: es,
-                  })}
-                </Badge>
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl md:text-6xl break-words font-black tracking-tight leading-none uppercase italic">
-                {list.title}
-              </h1>
-
-              {list.description && (
-                <p className="text-lg text-muted-foreground max-w-2xl">
-                  {list.description}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-bold text-muted-foreground">
-                <span>
-                  {movies.length} películas · {seriesCount} series
-                </span>
-                {totalSecs > 0 && (
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4" />
-                    {formatSecs(totalSecs)} de películas
-                    {user && pendingSecs > 0 && pendingSecs < totalSecs && ` · ${formatSecs(pendingSecs)} pendientes`}
-                  </span>
-                )}
-              </div>
-
-              {user && list.items.length > 0 && (
-                <div className="max-w-md space-y-1.5">
-                  <div className="flex justify-between text-xs font-black uppercase">
-                    <span>Tu progreso</span>
-                    <span>
-                      {watchedCount}/{list.items.length} vistas
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full bg-primary transition-all"
-                      style={{ width: `${(watchedCount / list.items.length) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-4 pt-4">
-                <Button
-                  onClick={handleToggleLike}
-                  disabled={isLiking || !user}
-                  variant={hasLiked ? "default" : "outline"}
-                  className={`rounded-2xl gap-2 font-bold px-6 transition-all ${hasLiked ? "bg-red-500 hover:bg-red-600 text-white" : ""}`}
-                >
-                  <Heart
-                    className={`w-5 h-5 ${hasLiked ? "fill-current" : ""}`}
-                  />
-                  {list.likes.length} LIKES
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button onClick={handleToggleLike} disabled={isLiking || !user} variant={hasLiked ? "default" : "outline"} aria-pressed={!!hasLiked}>
+              <Heart className={hasLiked ? "fill-current" : ""} />
+              {list.likes.length} me gusta
+            </Button>
+            {isOwner && (
+              <>
+                <Button variant="outline" onClick={handleShare} disabled={isSharing}>
+                  {isSharing ? <Loader2 className="animate-spin" /> : <Share2 />}
+                  Compartir
                 </Button>
-
-                {isOwner && (
-                  <>
-                    <Button
-                      variant="outline"
-                      className="rounded-2xl gap-2 font-bold px-6"
-                      onClick={handleShare}
-                      disabled={isSharing}
-                    >
-                      {isSharing ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                      ) : (
-                        <Share2 className="w-5 h-5" />
-                      )}
-                      COMPARTIR
+                <Button variant="outline" onClick={() => setIsEditing(true)}>
+                  <Edit2 /> Editar
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="size-10 p-0" aria-label="Más acciones">
+                      <MoreVertical />
                     </Button>
-
-                    <Button
-                      variant="outline"
-                      className="rounded-2xl gap-2 font-bold px-6"
-                      onClick={() => setIsEditing(true)}
-                    >
-                      <Edit2 className="w-5 h-5" />
-                      EDITAR
-                    </Button>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="rounded-2xl h-12 w-12 border"
-                        >
-                          <MoreVertical className="w-5 h-5" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="rounded-2xl">
-                        <DropdownMenuItem
-                          className="text-red-500 focus:text-red-500 gap-2 font-bold"
-                          onClick={handleDeleteList}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          ELIMINAR LISTA
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </>
-                )}
-              </div>
-            </div>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem variant="destructive" onClick={handleDeleteList}>
+                      <Trash2 /> Eliminar lista
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
           </div>
-        </div>
-      </div>
+        </header>
 
-      <div className="container mx-auto px-4 py-12">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-          <h2 className="text-2xl font-black tracking-tighter uppercase italic">
-            CONTENIDO ({visibleItems.length})
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 py-6">
+          <h2 className="text-2xl font-bold">Contenido ({visibleItems.length})</h2>
           {user && list.items.length > 0 && (
             <div className="flex gap-2">
               {(
@@ -381,13 +297,7 @@ export default function ListDetailPage() {
                   ["watched", "Vistas"],
                 ] as const
               ).map(([value, label]) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={filter === value ? "default" : "outline"}
-                  className="rounded-xl font-bold"
-                  onClick={() => setFilter(value)}
-                >
+                <Button key={value} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>
                   {label}
                 </Button>
               ))}
@@ -396,143 +306,66 @@ export default function ListDetailPage() {
         </div>
 
         {list.items.length === 0 ? (
-          <div className="text-center py-20 bg-muted/20 rounded-3xl border-2 border-dashed">
-            <Film className="w-16 h-16 mx-auto mb-4 text-muted-foreground/30" />
-            <h3 className="text-xl font-bold mb-2 uppercase">
-              Tu lista está vacía
-            </h3>
-            <p className="text-muted-foreground mb-8">
-              Empieza a añadir películas o series desde sus páginas de detalle.
-            </p>
-            <div className="flex justify-center gap-4">
-              <Link to="/home">
-                <Button className="rounded-2xl font-bold">VER PELÍCULAS</Button>
-              </Link>
-              <Link to="/series">
-                <Button variant="outline" className="rounded-2xl font-bold">
-                  VER SERIES
-                </Button>
-              </Link>
+          <div className="rounded-xl border border-dashed px-4 py-12 text-center">
+            <p className="text-muted-foreground">La lista está vacía. Añade títulos desde su página de detalle.</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <Button asChild><Link to="/home">Ver películas</Link></Button>
+              <Button asChild variant="outline"><Link to="/series">Ver series</Link></Button>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {visibleItems.map((item) => {
               const status = user ? statusOf(item.mediaId) : null;
               const index = list.items.indexOf(item);
               return (
-              <Card
-                key={item.mediaId}
-                className="group relative rounded-3xl overflow-hidden border-0 bg-transparent shadow-none hover:-translate-y-2 transition-all duration-300"
-              >
-                <div className="aspect-2/3 relative rounded-3xl overflow-hidden shadow-xl">
-                  <img
-                    src={item.mediaPoster || "/placeholder.svg"}
-                    alt={item.mediaTitle}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" decoding="async" />
-                  <div className="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex flex-col justify-end p-3 gap-2">
-                    {isOwner && filter === "all" && list.items.length > 1 && (
-                      <div className="flex justify-between">
-                        <Button
-                          size="icon"
-                          variant="secondary"
-                          className="rounded-xl h-8 w-8"
-                          disabled={index === 0}
-                          aria-label="Mover antes"
-                          onClick={() => handleMove(item.mediaId, -1)}
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="secondary"
-                          className="rounded-xl h-8 w-8"
-                          disabled={index === list.items.length - 1}
-                          aria-label="Mover después"
-                          onClick={() => handleMove(item.mediaId, 1)}
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </Button>
-                      </div>
+                <article key={item.mediaId} className="space-y-2">
+                  <Link to={`/${item.mediaType}/${item.mediaId}`} className="relative block">
+                    <img
+                      src={item.mediaPoster || "/placeholder.svg"}
+                      alt={item.mediaTitle}
+                      className="aspect-2/3 w-full rounded-lg border object-cover hover:border-primary"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    {status && status !== "pending" && (
+                      <span className="absolute left-2 top-2 flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-xs font-semibold text-white">
+                        {status === "watched" ? <CheckCircle2 className="size-3" /> : <PlayCircle className="size-3" />}
+                        {status === "watched" ? "Vista" : "En progreso"}
+                      </span>
                     )}
-                    <div className="flex gap-2">
-                      <Link
-                        to={`/${item.mediaType}/${item.mediaId}`}
-                        className="flex-1"
-                      >
-                        <Button className="w-full rounded-xl bg-white text-black hover:bg-white/90 font-bold text-xs gap-1.5 h-10">
-                          <ExternalLink className="w-3 h-3" />
-                          VER
-                        </Button>
-                      </Link>
-                      {isOwner && (
-                        <Button
-                          variant="destructive"
-                          size="icon"
-                          className="rounded-xl h-10 w-10"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            handleRemoveItem(item.mediaId);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                  </Link>
+                  <h3 className="text-sm font-semibold break-words">{item.mediaTitle}</h3>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    {item.mediaType === "movie" ? <Film className="size-3" /> : <Tv className="size-3" />}
+                    {item.mediaType === "movie" ? "Película" : "Serie"}
+                    {item.duration ? ` · ${formatSecs(item.duration)}${item.mediaType === "series" ? " / ep." : ""}` : ""}
+                  </p>
+                  {isOwner && (
+                    <div className="flex gap-1">
+                      {filter === "all" && list.items.length > 1 && (
+                        <>
+                          <Button variant="outline" className="size-10 p-0" disabled={index === 0} aria-label="Mover antes" onClick={() => handleMove(item.mediaId, -1)}>
+                            <ChevronLeft />
+                          </Button>
+                          <Button variant="outline" className="size-10 p-0" disabled={index === list.items.length - 1} aria-label="Mover después" onClick={() => handleMove(item.mediaId, 1)}>
+                            <ChevronRight />
+                          </Button>
+                        </>
                       )}
-                    </div>
-                  </div>
-
-                  <div className="absolute top-3 left-3">
-                    <Badge className="bg-black/60 backdrop-blur-md border-white/20 text-white font-black text-[9px] px-2 py-0.5 rounded-lg">
-                      {item.mediaType === "movie" ? (
-                        <Film className="w-3 h-3 mr-1" />
-                      ) : (
-                        <Tv className="w-3 h-3 mr-1" />
-                      )}
-                      {item.mediaType === "movie" ? "FILM" : "SERIES"}
-                    </Badge>
-                  </div>
-                  {status && status !== "pending" && (
-                    <div className="absolute top-10 left-3">
-                      <Badge
-                        className={`backdrop-blur-md border-0 text-white font-black text-[9px] px-2 py-0.5 rounded-lg ${status === "watched" ? "bg-green-600/90" : "bg-amber-500/90"}`}
-                      >
-                        {status === "watched" ? (
-                          <CheckCircle2 className="w-3 h-3 mr-1" />
-                        ) : (
-                          <PlayCircle className="w-3 h-3 mr-1" />
-                        )}
-                        {status === "watched" ? "VISTA" : "EN PROGRESO"}
-                      </Badge>
+                      <Button variant="ghost" className="ml-auto size-10 p-0 text-destructive" aria-label={`Quitar ${item.mediaTitle} de la lista`} onClick={() => handleRemoveItem(item.mediaId)}>
+                        <Trash2 />
+                      </Button>
                     </div>
                   )}
-                </div>
-                <div className="pt-4 px-1">
-                  <h3
-                    className="font-black text-sm uppercase italic wrap-break-words group-hover:text-primary transition-colors"
-                    title={item.mediaTitle}
-                  >
-                    {item.mediaTitle}
-                  </h3>
-                  {item.duration ? (
-                    <p className="text-xs text-muted-foreground font-bold">
-                      {formatSecs(item.duration)}
-                      {item.mediaType === "series" && " / ep."}
-                    </p>
-                  ) : null}
-                </div>
-              </Card>
+                </article>
               );
             })}
           </div>
         )}
-      </div>
+      </main>
 
-      <CreateListModal
-        open={isEditing}
-        onOpenChange={setIsEditing}
-        onSuccess={fetchList}
-        editingList={list}
-      />
+      <CreateListModal open={isEditing} onOpenChange={setIsEditing} onSuccess={fetchList} editingList={list} />
     </div>
   );
 }

@@ -11,8 +11,9 @@ import {
   AvatarFallback,
 } from "../../../shared/components/ui/avatar";
 import { Label } from "../../../shared/components/ui/label";
-import { User as UserIcon, Bell, Shield, Palette, Check } from "lucide-react";
+import { User as UserIcon, Shield, Palette, Check } from "lucide-react";
 import { useState, useEffect, useContext } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ThemeContext } from "../../../core/providers/ThemeContext";
 import { Button } from "../../../shared/components/ui/button";
 import { Input } from "../../../shared/components/ui/input";
@@ -28,10 +29,12 @@ import { predefinedAvatars } from "../../../shared/components/common/PredefinedA
 import {
   getUserProfile,
   updateUserProfile,
-  updateUserSettings,
+  updatePrivacy,
   changePassword,
 } from "../../../shared/services/userService";
 import { useAuth } from "../hooks/useAuth";
+import { updateProfile } from "../../social/services/social";
+import { LetterboxdImport } from "../../import/LetterboxdImport";
 import { toast } from "sonner";
 
 interface SettingsDialogProps {
@@ -49,6 +52,14 @@ export function ModalSettings({
 }: SettingsDialogProps) {
   const [editingProfile, setEditingProfile] = useState<User>({ ...user });
   const [showAvatarGrid, setShowAvatarGrid] = useState(false);
+  // null until loaded, so a save cannot erase the stored links
+  const [links, setLinks] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    getUserProfile()
+      .then((p) => setLinks(p.socialLinks ?? {}))
+      .catch(() => setLinks(null));
+  }, [open]);
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const [pwd, setPwd] = useState({ current: "", next: "", confirm: "" });
@@ -78,25 +89,28 @@ export function ModalSettings({
     }
   };
 
-  // States for preferences
-  const [notifications, setNotifications] = useState({
-    email: false,
-    push: false,
-    weekly: true,
-  });
-  const [privacy, setPrivacy] = useState({
-    publicProfile: false,
-    showActivity: true,
-    dataAnalytics: true,
-  });
+  const queryClient = useQueryClient();
+  const [originalEmail, setOriginalEmail] = useState(user.email ?? "");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const emailChanged =
+    (editingProfile.email ?? "").trim().toLowerCase() !== originalEmail.trim().toLowerCase();
+  // null until the profile arrives: the switches stay disabled
+  const [privacy, setPrivacy] = useState<{ publicProfile: boolean; showActivity: boolean } | null>(null);
+
+  const handlePrivacy = async (key: "publicProfile" | "showActivity", value: boolean) => {
+    if (!privacy) return;
+    setPrivacy({ ...privacy, [key]: value });
+    try {
+      await updatePrivacy({ [key]: value });
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+    } catch {
+      setPrivacy((p) => p && { ...p, [key]: !value });
+      toast.error("No pudimos guardar el cambio de privacidad");
+    }
+  };
+
   const { isDarkMode, toggleTheme } = useContext(ThemeContext);
-  const [appearance, setAppearance] = useState({
-    theme: (document.documentElement.classList.contains("dark")
-      ? "dark"
-      : "light") as "light" | "dark",
-    language: "Español",
-    region: "España",
-  });
 
   useEffect(() => {
     if (open) {
@@ -108,11 +122,13 @@ export function ModalSettings({
     try {
       const fullUser = await getUserProfile();
       setEditingProfile(fullUser);
-      if (fullUser.notificationPreferences)
-        setNotifications(fullUser.notificationPreferences);
-      if (fullUser.privacyPreferences) setPrivacy(fullUser.privacyPreferences);
-      if (fullUser.appearancePreferences)
-        setAppearance(fullUser.appearancePreferences);
+      setOriginalEmail(fullUser.email ?? "");
+      setEmailPassword("");
+      setEmailError("");
+      setPrivacy({
+        publicProfile: fullUser.privacyPreferences?.publicProfile ?? false,
+        showActivity: fullUser.privacyPreferences?.showActivity ?? true,
+      });
     } catch (error) {
       console.error("Error loading profile:", error);
     }
@@ -125,40 +141,27 @@ export function ModalSettings({
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setEmailError("");
     try {
       const updated = await updateUserProfile({
         name: editingProfile.name,
         email: editingProfile.email,
         bio: editingProfile.bio,
         selectedAvatar: editingProfile.avatar,
+        ...(emailChanged && { currentPassword: emailPassword }),
       });
+      if (links) await updateProfile({ socialLinks: links });
       setUser(updated);
+      setOriginalEmail(updated.email ?? "");
+      setEmailPassword("");
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
       toast.success("Perfil actualizado");
       setOpen(false);
     } catch (error) {
       console.error("Error updating profile:", error);
-      toast.error("No se pudo actualizar el perfil");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const saveSettings = async () => {
-    setLoading(true);
-    try {
-      const updated = await updateUserSettings({
-        notificationPreferences: notifications,
-        privacyPreferences: privacy,
-        appearancePreferences: {
-          ...appearance,
-          theme: isDarkMode ? "dark" : "light",
-        },
-      });
-      setUser(updated);
-      toast.success("Preferencias guardadas");
-    } catch (error) {
-      console.error("Error saving settings:", error);
-      toast.error("No se pudieron guardar las preferencias");
+      const message = error instanceof Error ? error.message : "No se pudo actualizar el perfil";
+      if (emailChanged) setEmailError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -166,7 +169,7 @@ export function ModalSettings({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-2xl h-[min(80dvh,720px)] flex flex-col overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl h-[min(80dvh,720px)] flex flex-col overflow-y-auto text-left">
         <DialogHeader>
           <DialogTitle>Configuración</DialogTitle>
           <DialogDescription>
@@ -174,22 +177,18 @@ export function ModalSettings({
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="profile" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="profile" className="gap-2">
               <UserIcon className="w-4 h-4" />
-              <span className="sm:inline hidden">Perfil</span>
+              <span>Perfil</span>
             </TabsTrigger>
-            <TabsTrigger value="notifications" className="gap-2">
-              <Bell className="w-4 h-4" />
-              <span className="sm:inline hidden">Notificaciones</span>
-            </TabsTrigger>
-            <TabsTrigger value="privacy" className="gap-2">
+            <TabsTrigger value="security" className="gap-2">
               <Shield className="w-4 h-4" />
-              <span className="sm:inline hidden">Privacidad</span>
+              <span>Privacidad</span>
             </TabsTrigger>
             <TabsTrigger value="appearance" className="gap-2">
               <Palette className="w-4 h-4" />
-              <span className="sm:inline hidden">Apariencia</span>
+              <span>Apariencia</span>
             </TabsTrigger>
           </TabsList>
 
@@ -203,14 +202,14 @@ export function ModalSettings({
                       alt={editingProfile.name}
                       className="object-cover"
                     />
-                    <AvatarFallback>{editingProfile.name[0]}</AvatarFallback>
+                    <AvatarFallback>{editingProfile.name?.[0]}</AvatarFallback>
                   </Avatar>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setShowAvatarGrid(!showAvatarGrid)}
                   >
-                    {showAvatarGrid ? "Cerrar" : "Cambiar Avatar"}
+                    {showAvatarGrid ? "Cerrar avatares" : "Cambiar avatar"}
                   </Button>
                 </div>
 
@@ -220,6 +219,8 @@ export function ModalSettings({
                       <button
                         key={avatar.id}
                         type="button"
+                        aria-label={`Avatar ${avatar.name}`}
+                        aria-pressed={editingProfile.avatar === avatar.id}
                         onClick={() => {
                           setEditingProfile({
                             ...editingProfile,
@@ -229,13 +230,13 @@ export function ModalSettings({
                         }}
                         className={`relative rounded-full overflow-hidden border-2 transition-all ${
                           editingProfile.avatar === avatar.id
-                            ? "border-primary scale-110 shadow-lg"
+                            ? "border-primary"
                             : "border-transparent hover:border-primary/50"
                         }`}
                       >
                         <img
                           src={avatar.url}
-                          alt={avatar.id}
+                          alt=""
                           className="w-full h-full object-cover"
                         />
                         {editingProfile.avatar === avatar.id && (
@@ -280,11 +281,30 @@ export function ModalSettings({
                 />
               </div>
 
+              {emailChanged && (
+                <div className="space-y-2">
+                  <Label htmlFor="email-password">Contraseña actual</Label>
+                  <Input
+                    id="email-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={emailPassword}
+                    onChange={(e) => setEmailPassword(e.target.value)}
+                    aria-describedby="email-password-help"
+                    required
+                  />
+                  <p id="email-password-help" className="text-sm text-muted-foreground">
+                    La pedimos porque vas a cambiar tu email.
+                  </p>
+                  {emailError && <p className="text-sm text-destructive" role="alert">{emailError}</p>}
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="edit-bio">Biografía</Label>
                 <textarea
                   id="edit-bio"
-                  className="w-full min-h-[100px] p-3 rounded-md border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full min-h-[100px] p-3 rounded-md border bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={editingProfile.bio || ""}
                   onChange={(e) =>
                     setEditingProfile({
@@ -296,6 +316,23 @@ export function ModalSettings({
                 />
               </div>
 
+              {links && (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {(["instagram", "twitter", "facebook"] as const).map((key) => (
+                    <div key={key} className="space-y-2">
+                      <Label htmlFor={`link-${key}`} className="capitalize">{key}</Label>
+                      <Input
+                        id={`link-${key}`}
+                        placeholder="usuario"
+                        maxLength={100}
+                        value={links[key] ?? ""}
+                        onChange={(e) => setLinks({ ...links, [key]: e.target.value })}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex gap-2 pt-4">
                 <Button
                   type="button"
@@ -306,120 +343,34 @@ export function ModalSettings({
                   Cancelar
                 </Button>
                 <Button type="submit" className="flex-1" disabled={loading}>
-                  {loading ? "Guardando..." : "Guardar Perfil"}
+                  {loading ? "Guardando..." : "Guardar perfil"}
                 </Button>
               </div>
             </form>
+            <LetterboxdImport />
           </TabsContent>
 
-          <TabsContent value="notifications" className="space-y-4 pt-4">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Notificaciones por email</p>
-                  <p className="text-sm text-muted-foreground">
-                    Actualizaciones sobre nuevas películas
-                  </p>
-                </div>
+          <TabsContent value="security" className="space-y-6 pt-4">
+            {(
+              [
+                ["publicProfile", "Perfil público", "Cualquier usuario puede ver tu perfil. Si está apagado, solo tus amigos."],
+                ["showActivity", "Mostrar lo que veo", "Muestra en tu perfil lo que viste hace poco. Tus reseñas se ven siempre."],
+              ] as const
+            ).map(([key, title, help]) => (
+              <label key={key} htmlFor={`privacy-${key}`} className="flex min-h-10 items-center justify-between gap-4">
+                <span>
+                  <span className="block font-medium">{title}</span>
+                  <span className="block text-sm text-muted-foreground">{help}</span>
+                </span>
                 <Switch
-                  checked={notifications.email}
-                  onCheckedChange={(v) =>
-                    setNotifications({ ...notifications, email: v })
-                  }
+                  id={`privacy-${key}`}
+                  checked={privacy?.[key] ?? false}
+                  disabled={!privacy}
+                  onCheckedChange={(value) => handlePrivacy(key, value)}
                 />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Notificaciones push</p>
-                  <p className="text-sm text-muted-foreground">
-                    Alertas sobre tus listas
-                  </p>
-                </div>
-                <Switch
-                  checked={notifications.push}
-                  onCheckedChange={(v) =>
-                    setNotifications({ ...notifications, push: v })
-                  }
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Recomendaciones semanales</p>
-                  <p className="text-sm text-muted-foreground">
-                    Sugerencias personalizadas
-                  </p>
-                </div>
-                <Switch
-                  checked={notifications.weekly}
-                  onCheckedChange={(v) =>
-                    setNotifications({ ...notifications, weekly: v })
-                  }
-                />
-              </div>
-              <Button
-                onClick={saveSettings}
-                className="w-full"
-                disabled={loading}
-              >
-                {loading ? "Guardando..." : "Guardar Preferencias"}
-              </Button>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="privacy" className="space-y-4 pt-4">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Perfil público</p>
-                  <p className="text-sm text-muted-foreground">
-                    Permite que otros vean tu perfil
-                  </p>
-                </div>
-                <Switch
-                  checked={privacy.publicProfile}
-                  onCheckedChange={(v) =>
-                    setPrivacy({ ...privacy, publicProfile: v })
-                  }
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Mostrar actividad</p>
-                  <p className="text-sm text-muted-foreground">
-                    Comparte qué has visto
-                  </p>
-                </div>
-                <Switch
-                  checked={privacy.showActivity}
-                  onCheckedChange={(v) =>
-                    setPrivacy({ ...privacy, showActivity: v })
-                  }
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Análisis de datos</p>
-                  <p className="text-sm text-muted-foreground">
-                    Mejora las sugerencias
-                  </p>
-                </div>
-                <Switch
-                  checked={privacy.dataAnalytics}
-                  onCheckedChange={(v) =>
-                    setPrivacy({ ...privacy, dataAnalytics: v })
-                  }
-                />
-              </div>
-              <Button
-                onClick={saveSettings}
-                className="w-full"
-                disabled={loading}
-              >
-                {loading ? "Guardando..." : "Guardar Privacidad"}
-              </Button>
-            </div>
-
-            <form onSubmit={handleChangePassword} className="space-y-3 border-t pt-4">
+              </label>
+            ))}
+            <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
                 <p className="font-medium">Cambiar contraseña</p>
                 <p className="text-sm text-muted-foreground">
@@ -463,42 +414,6 @@ export function ModalSettings({
                   onCheckedChange={toggleTheme}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Idioma</Label>
-                <select
-                  className="w-full p-2 border rounded-md bg-background"
-                  value={appearance.language}
-                  onChange={(e) =>
-                    setAppearance({ ...appearance, language: e.target.value })
-                  }
-                >
-                  <option>Español</option>
-                  <option>English</option>
-                  <option>Français</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Región</Label>
-                <select
-                  className="w-full p-2 border rounded-md bg-background"
-                  value={appearance.region}
-                  onChange={(e) =>
-                    setAppearance({ ...appearance, region: e.target.value })
-                  }
-                >
-                  <option>España</option>
-                  <option>México</option>
-                  <option>Argentina</option>
-                  <option>Colombia</option>
-                </select>
-              </div>
-              <Button
-                onClick={saveSettings}
-                className="w-full"
-                disabled={loading}
-              >
-                {loading ? "Guardando..." : "Guardar Apariencia"}
-              </Button>
             </div>
           </TabsContent>
         </Tabs>

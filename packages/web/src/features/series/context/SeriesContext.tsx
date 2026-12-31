@@ -9,6 +9,7 @@ import React, {
   useCallback,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { getUserSeriesStatus } from "../services/series";
 import type { Series } from "../../../interfaces/Series";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -40,6 +41,9 @@ interface SeriesContextType {
   statsLoading: boolean;
   /** Starts the catalog feed; called by the catalog page so other pages don't pay for it */
   activateFeed: () => void;
+  /** True when the last catalog request failed */
+  feedError: boolean;
+  retryFeed: () => void;
   setStatsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   seriesPerPage: number;
   nextPageToken?: string;
@@ -126,6 +130,12 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
   // a page change that arrives while a fetch is in flight is replayed when it ends
   const pendingFeedRef = useRef(false);
   const [feedTick, setFeedTick] = useState(0);
+  const [feedError, setFeedError] = useState(false);
+  const retryFeed = useCallback(() => {
+    setFeedError(false);
+    setHasMore(true);
+    setFeedTick((t) => t + 1);
+  }, []);
 
   // TanStack Query for User Series Status
   const { data: userSeriesStatus, isLoading: statsLoading } = useQuery({
@@ -260,6 +270,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
           .filter((s: any) => s.seasonNumber > 0) || [];
       return markAllEpisodesWatchedApi({ seriesId: id, seasons });
     },
+    onError: () => toast.error("No se pudo guardar el cambio. Intenta de nuevo."),
     onMutate: (id) => setProcessingSeries((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {
       setProcessingSeries((prev) => ({ ...prev, [id]: false }));
@@ -271,6 +282,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
 
   const resetWatchedMutation = useMutation({
     mutationFn: async (id: string) => resetSeriesWatchedApi({ seriesId: id }),
+    onError: () => toast.error("No se pudo guardar el cambio. Intenta de nuevo."),
     onMutate: (id) => setProcessingSeries((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {
       setProcessingSeries((prev) => ({ ...prev, [id]: false }));
@@ -283,6 +295,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
   const toggleWatchLaterMutation = useMutation({
     mutationFn: async (id: string) =>
       toggleSeriesWatchLaterApi({ seriesId: id }),
+    onError: () => toast.error("No se pudo guardar el cambio. Intenta de nuevo."),
     onMutate: (id) => setProcessingSeries((prev) => ({ ...prev, [id]: true })),
     onSettled: (_, __, id) => {
       setProcessingSeries((prev) => ({ ...prev, [id]: false }));
@@ -309,6 +322,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
 
     isFetchingRef.current = true;
     setLoading(true);
+    setFeedError(false);
 
     fetchSeriesFromEndpoint(nextPageToken)
       .then((seriesData) => {
@@ -325,6 +339,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
       })
       .catch((err) => {
         console.error("Error fetching series:", err);
+        setFeedError(true);
         if (err?.message?.includes("429")) {
           setHasMore(false);
         }
@@ -372,19 +387,6 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
     setSearchError(null);
   };
 
-  useEffect(() => {
-    const savedScroll = localStorage.getItem("seriesLastScroll");
-    if (savedScroll) {
-      setLastScrollPosition(Number(savedScroll));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (lastScrollPosition > 0) {
-      localStorage.setItem("seriesLastScroll", lastScrollPosition.toString());
-    }
-  }, [lastScrollPosition]);
-
   const contextValue = useMemo(
     () => ({
       series,
@@ -399,6 +401,8 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
       setLoading,
       statsLoading,
       activateFeed,
+      feedError,
+      retryFeed,
       setStatsLoading,
       seriesPerPage,
       nextPageToken,
@@ -440,6 +444,7 @@ export function SeriesProvider({ children }: SeriesProviderProps) {
     }),
     [
       series,
+      feedError,
       currentPage,
       totalPages,
       totalResults,

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
-import { Sparkles, Star } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Star } from "lucide-react";
 import { getUserReviews } from "../../social/services/review";
 import { tiffaraJson, TTL } from "../../../core/api/tiffaraClient";
+import { genreLabel } from "../../../shared/lib/genres";
 import { genreQueries, genreWeights, rankCandidates, topGenres, type Seen } from "../../../shared/lib/recommend";
 
 interface Props {
@@ -19,7 +20,6 @@ const TYPES = {
 
 /** "Recommended for you": titles from your top genres, found with api.tiffara.com /titles. */
 export function Recommendations({ kind, watched, exclude }: Props) {
-  const navigate = useNavigate();
   const { data: reviews } = useQuery({ queryKey: ["reviews"], queryFn: getUserReviews, staleTime: 60_000 });
 
   const ratings = Object.fromEntries(
@@ -65,25 +65,19 @@ export function Recommendations({ kind, watched, exclude }: Props) {
 
   if (items.length === 0) return null;
   return (
-    <section className="mb-8">
-      <h2 className="flex items-center gap-2 text-xl font-bold mb-3">
-        <Sparkles className="w-5 h-5 text-primary" /> Recomendadas para ti
-        <span className="text-xs font-normal text-muted-foreground">según {genres.join(", ")}</span>
-      </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+    <section aria-labelledby={`recs-${kind}`}>
+      <h2 id={`recs-${kind}`} className="text-xl font-bold">Recomendadas para ti</h2>
+      <p className="mb-3 text-sm text-muted-foreground">Según {genres.map(genreLabel).join(", ")}</p>
+      <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-1">
         {items.map(({ item: t, because }) => (
-          <button
-            key={t.id}
-            onClick={() => navigate(`/${kind}/${t.id}`)}
-            className="shrink-0 w-32 sm:w-36 text-left"
-          >
-            <img src={t.poster} alt={t.title} loading="lazy" className="w-full aspect-2/3 object-cover rounded-lg bg-muted" />
-            <p className="mt-1 text-sm font-medium line-clamp-2">{t.title}</p>
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              {t.year || ""} <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" /> {t.rating.toFixed(1)}
+          <Link key={t.id} to={`/${kind}/${t.id}`} className="w-32 shrink-0 rounded-lg sm:w-36">
+            <img src={t.poster} alt="" loading="lazy" className="aspect-2/3 w-full rounded-lg bg-muted object-cover" />
+            <p className="mt-1 line-clamp-2 text-sm font-semibold">{t.title}</p>
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              {t.year || ""} <Star className="h-3 w-3 fill-highlight text-highlight" aria-hidden="true" /> {t.rating.toFixed(1)}
             </p>
-            {because && <p className="text-[11px] text-muted-foreground line-clamp-1">Porque viste {because}</p>}
-          </button>
+            {because && <p className="line-clamp-1 text-xs text-muted-foreground">Porque viste {because}</p>}
+          </Link>
         ))}
       </div>
     </section>

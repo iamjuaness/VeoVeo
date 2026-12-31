@@ -51,7 +51,6 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
     setLoading(true);
     try {
       const data = { title, description, isPublic };
-      
       if (editingList) {
         await updateList(editingList._id || editingList.id || "", data);
         toast.success("Lista actualizada");
@@ -59,9 +58,8 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
         await onSubmit(data);
       } else {
         await createList(data);
-        toast.success("¡Lista creada con éxito!");
+        toast.success("Lista creada");
       }
-      
       onSuccess?.();
       onOpenChange(false);
     } catch (error) {
@@ -74,10 +72,10 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px] rounded-3xl">
+      <DialogContent className="sm:max-w-md text-left">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-black tracking-tight">
-            {editingList ? "EDITAR LISTA" : "NUEVA LISTA"}
+          <DialogTitle className="">
+            {editingList ? "Editar lista" : "Nueva lista"}
           </DialogTitle>
           <DialogDescription>
             {editingList 
@@ -85,31 +83,30 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
               : "Crea una colección personalizada de tus películas y series favoritas."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-6 py-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="title" className="text-xs font-black uppercase tracking-widest text-primary/60">Título de la lista</Label>
+            <Label htmlFor="title" className="text-sm font-semibold">Título de la lista</Label>
             <Input
               id="title"
-              placeholder="E.g. Joyas Ocultas de Sci-Fi"
-              className="rounded-xl border-primary/10 focus-visible:ring-primary/20 h-12"
+              placeholder="Ej. Joyas ocultas de ciencia ficción"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="description" className="text-xs font-black uppercase tracking-widest text-primary/60">Descripción (Opcional)</Label>
+            <Label htmlFor="description" className="text-sm font-semibold">Descripción (opcional)</Label>
             <Textarea
               id="description"
               placeholder="¿De qué trata esta lista?"
-              className="rounded-xl border-primary/10 focus-visible:ring-primary/20 min-h-[100px] resize-none"
+              className="min-h-[100px] resize-none"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-          <div className="flex items-center justify-between p-4 bg-primary/5 rounded-2xl border border-primary/10">
+          <div className="flex items-center justify-between rounded-lg border p-3">
             <div className="space-y-0.5">
-              <Label htmlFor="public" className="text-sm font-bold">Lista Pública</Label>
+              <Label htmlFor="public" className="text-sm font-semibold">Lista pública</Label>
               <p className="text-xs text-muted-foreground">Cualquiera puede ver esta lista.</p>
             </div>
             <Switch
@@ -122,17 +119,15 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
             <Button
               type="button"
               variant="ghost"
-              className="rounded-xl font-bold"
               onClick={() => onOpenChange(false)}
             >
-              CANCELAR
+              Cancelar
             </Button>
             <Button
               type="submit"
               disabled={loading || !title.trim()}
-              className="rounded-xl px-8 font-black shadow-lg shadow-primary/20 transition-all active:scale-95"
             >
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (editingList ? "GUARDAR CAMBIOS" : "CREAR LISTA")}
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (editingList ? "Guardar cambios" : "Crear lista")}
             </Button>
           </DialogFooter>
         </form>

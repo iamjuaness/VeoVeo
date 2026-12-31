@@ -33,7 +33,8 @@ export const getListById = async (
 ): Promise<CustomList> => {
   const query = shareToken ? `?token=${encodeURIComponent(shareToken)}` : "";
   const response = await apiClient(`${API_URL}/lists/${listId}${query}`);
-  if (!response.ok) throw new Error("Error fetching list");
+  // The status tells the page if the list is private or missing
+  if (!response.ok) throw new Error(`${response.status} Error fetching list`);
   return response.json();
 };
 

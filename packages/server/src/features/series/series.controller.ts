@@ -302,20 +302,25 @@ async function checkSeriesCompletion(seriesId: string, seriesEntry: any) {
       seriesEntry.episodes.length > (totalEpisodesCount || 0);
 
     if (needsRefresh) {
-      const allEpisodes = await getAllEpisodesInternal(seriesId);
-      // specials (season 0 / no season) are not tracked by markAll, so they must not block completion
-      totalEpisodesCount = allEpisodes.filter((e: any) => Number(e.season) > 0).length;
+      try {
+        const allEpisodes = await getAllEpisodesInternal(seriesId);
+        // specials (season 0 / no season) are not tracked by markAll, so they must not block completion
+        totalEpisodesCount = allEpisodes.filter((e: any) => Number(e.season) > 0).length;
 
-      // Update MediaCache with new count and refresh timestamp
-      await MediaCacheModel.updateOne(
-        { id: seriesId },
-        {
-          $set: {
-            totalEpisodes: totalEpisodesCount,
-            lastUpdated: new Date(),
-          },
-        }
-      );
+        // Update MediaCache with new count and refresh timestamp
+        await MediaCacheModel.updateOne(
+          { id: seriesId },
+          {
+            $set: {
+              totalEpisodes: totalEpisodesCount,
+              lastUpdated: new Date(),
+            },
+          }
+        );
+      } catch (err) {
+        // keep the cached count: a failed fetch must not change it
+        console.error("Error fetching episode count:", err);
+      }
     }
 
     // 3. Mark completion
@@ -473,38 +478,20 @@ export async function markAllEpisodesWatched(req: Request, res: Response) {
         }));
     } else {
       const sourceSeasons = await getSeriesSeasonsInternal(seriesId);
-      // Map to basic number structure
-      const mappedSeasons = sourceSeasons
-        .map((s: any) => ({
-          seasonNumber: Number(s.season) || 0,
-        }))
-        .filter((s: { seasonNumber: number }) => s.seasonNumber > 0);
-
-      // 2. Fetch Episodes count for EACH season
-      // Sequential fetching to avoid rate limits
-      for (const season of mappedSeasons) {
-        try {
-          const eps = await getSeasonEpisodesInternal(
-            seriesId,
-            String(season.seasonNumber)
-          );
-
-          const count = Array.isArray(eps) ? eps.length : 0;
-
-          targetSeasons.push({
-            seasonNumber: season.seasonNumber,
-            episodeCount: count,
-          });
-        } catch (e) {
-          console.error(e);
-        }
-      }
+      targetSeasons = sourceSeasons
+        .map((s) => ({ seasonNumber: Number(s.season) || 0, episodeCount: s.episodeCount }))
+        .filter((s) => s.seasonNumber > 0);
     }
   } catch (err) {
     console.error("Error fetching internal seasons source:", err);
     return res
-      .status(500)
+      .status(502)
       .json({ message: "Error fetching series data from source" });
+  }
+
+  // Without episodes, do not save: the series would show as completed.
+  if (!targetSeasons.some((s) => s.episodeCount > 0)) {
+    return res.status(502).json({ message: "No episodes available from source" });
   }
 
   // CRITICAL FIX: Build episodes array completely separate from Mongoose object

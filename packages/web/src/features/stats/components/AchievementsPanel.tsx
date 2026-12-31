@@ -9,39 +9,28 @@ const fmt = (n: number) => n.toLocaleString("es-ES");
 
 const CATEGORIES: [AchievementCategory | "all", string][] = [
   ["all", "Todos"],
-  ["movies", "🎬 Películas"],
-  ["series", "📺 Series"],
-  ["general", "🌍 General"],
+  ["movies", "Películas"],
+  ["series", "Series"],
+  ["general", "General"],
 ];
-
-const TIER_STYLE = [
-  "from-zinc-400 to-zinc-500", // sin empezar
-  "from-amber-700 to-orange-800", // bronce
-  "from-slate-300 to-slate-500", // plata
-  "from-yellow-300 to-amber-500", // oro
-  "from-cyan-300 to-sky-500", // platino
-  "from-sky-300 to-indigo-500", // diamante
-  "from-violet-400 to-fuchsia-600", // maestro y superiores
-];
-const tierStyle = (level: number) => TIER_STYLE[Math.min(level, TIER_STYLE.length - 1)];
 
 function TrackCard({ t, compact = false }: { t: Track; compact?: boolean }) {
   const maxed = t.next === null;
   return (
     <div
-      className={`flex gap-3 p-3 rounded-xl border bg-card transition-shadow hover:shadow-md ${
+      className={`flex gap-3 p-3 rounded-xl border bg-card ${
         t.level === 0 ? "border-border/60" : "border-primary/25"
       }`}
     >
       <div
-        className={`relative w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-2xl bg-gradient-to-br ${tierStyle(t.level)} ${
-          t.level === 0 ? "grayscale opacity-60" : "shadow-md"
+        className={`relative w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-2xl ${
+          t.level === 0 ? "bg-muted grayscale opacity-60" : "bg-accent"
         }`}
         aria-hidden="true"
       >
         {t.icon}
         {t.level > 0 && (
-          <span className="absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-background border text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-background border text-xs font-bold flex items-center justify-center">
             {t.level}
           </span>
         )}
@@ -49,7 +38,7 @@ function TrackCard({ t, compact = false }: { t: Track; compact?: boolean }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <p className="font-semibold text-sm truncate" title={t.title}>{t.title}</p>
-          <Badge variant={t.level ? "default" : "outline"} className="text-[10px] h-5 shrink-0">
+          <Badge variant={t.level ? "default" : "outline"} className="text-xs h-5 shrink-0">
             {t.tierName}
           </Badge>
         </div>
@@ -59,7 +48,7 @@ function TrackCard({ t, compact = false }: { t: Track; compact?: boolean }) {
         {!maxed && (
           <>
             <Progress value={t.pct} className="h-1.5 mt-2" aria-label={`Progreso de ${t.title}`} />
-            <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+            <div className="flex justify-between text-xs text-muted-foreground mt-1">
               <span>
                 {fmt(t.current)} / {fmt(t.next!)}
               </span>
@@ -104,10 +93,9 @@ export function AchievementsPanel({ game }: { game: Gamification }) {
   };
 
   return (
-    // #root centers text globally; achievement cards read better left-aligned
-    <div className="space-y-6 text-left">
+    <div className="space-y-6">
       <section>
-        <h2 className="text-xl sm:text-2xl font-bold mb-2 flex items-center gap-2">
+        <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
           <Trophy className="w-6 h-6 text-primary" /> Logros y nivel
         </h2>
         <p className="text-muted-foreground text-sm mb-4">
@@ -116,7 +104,7 @@ export function AchievementsPanel({ game }: { game: Gamification }) {
           de usuario. Siempre hay un siguiente objetivo.
         </p>
 
-        <Card className="rounded-xl border-primary/30 bg-gradient-to-br from-primary/10 via-card to-accent">
+        <Card className="rounded-xl border-primary/30">
           <CardContent className="pt-6 flex flex-col sm:flex-row gap-5 sm:items-center">
             <div className="relative w-24 h-24 shrink-0 mx-auto sm:mx-0">
               <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90" aria-hidden="true">
@@ -127,7 +115,7 @@ export function AchievementsPanel({ game }: { game: Gamification }) {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Nivel</span>
+                <span className="text-xs text-muted-foreground">Nivel</span>
                 <span className="text-3xl font-extrabold leading-none">{game.level}</span>
               </div>
             </div>
@@ -143,17 +131,17 @@ export function AchievementsPanel({ game }: { game: Gamification }) {
               <div className="grid grid-cols-3 gap-2 mt-4">
                 <div className="rounded-lg bg-background/60 p-2">
                   <p className="text-lg font-bold">{fmt(game.unlocked)}</p>
-                  <p className="text-[11px] text-muted-foreground">de {fmt(game.total)} niveles</p>
+                  <p className="text-xs text-muted-foreground">de {fmt(game.total)} niveles</p>
                 </div>
                 <div className="rounded-lg bg-background/60 p-2">
                   <p className="text-lg font-bold flex items-center justify-center sm:justify-start gap-1">
-                    <Flame className="w-4 h-4 text-orange-500" /> {game.streak.current}
+                    <Flame className="w-4 h-4 text-foreground" /> {game.streak.current}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">racha actual (días)</p>
+                  <p className="text-xs text-muted-foreground">racha actual (días)</p>
                 </div>
                 <div className="rounded-lg bg-background/60 p-2">
                   <p className="text-lg font-bold">{game.streak.best}</p>
-                  <p className="text-[11px] text-muted-foreground">mejor racha</p>
+                  <p className="text-xs text-muted-foreground">mejor racha</p>
                 </div>
               </div>
             </div>
@@ -188,8 +176,8 @@ export function AchievementsPanel({ game }: { game: Gamification }) {
                 role="tab"
                 aria-selected={cat === key}
                 onClick={() => setCat(key)}
-                className={`whitespace-nowrap px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
-                  cat === key ? "bg-background shadow text-foreground" : "text-foreground/70 hover:text-foreground"
+                className={`whitespace-nowrap h-10 px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+                  cat === key ? "bg-background text-foreground" : "text-foreground/70 hover:text-foreground"
                 }`}
               >
                 {label}
@@ -201,7 +189,7 @@ export function AchievementsPanel({ game }: { game: Gamification }) {
             aria-label="Ordenar logros"
             value={sort}
             onChange={(e) => setSort(e.target.value as "close" | "level")}
-            className="ml-auto h-9 rounded-lg border bg-background px-2 text-sm"
+            className="ml-auto h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="close">Más cerca de subir</option>
             <option value="level">Mayor nivel</option>

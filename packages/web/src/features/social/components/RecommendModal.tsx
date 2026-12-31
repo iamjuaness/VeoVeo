@@ -14,6 +14,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "../../../shared/components/ui/avatar";
+import { avatarUrl } from "../avatar";
 import { useSocial } from "../context/SocialContext";
 import { Search, Send, CheckCircle2 } from "lucide-react";
 import { Textarea } from "../../../shared/components/ui/textarea";
@@ -74,29 +75,29 @@ export function RecommendModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[450px] rounded-3xl">
+      <DialogContent className="sm:max-w-md text-left">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-2">
-            RECOMENDAR
+          <DialogTitle>
+            Recomendar
           </DialogTitle>
           <DialogDescription>
             Comparte{" "}
-            <span className="font-bold text-primary">{mediaTitle}</span> con tus
+            <span className="font-semibold text-foreground">{mediaTitle}</span> con tus
             amigos.
           </DialogDescription>
         </DialogHeader>
 
         {sent ? (
           <div 
-            className="py-12 flex flex-col items-center justify-center text-center space-y-4 animate-in zoom-in-95 duration-300"
+            className="py-12 flex flex-col items-center justify-center text-center space-y-4"
             aria-live="assertive"
             role="status"
           >
-            <div className="bg-primary/10 p-6 rounded-full" aria-hidden="true">
-              <CheckCircle2 className="w-16 h-16 text-primary" />
+            <div aria-hidden="true">
+              <CheckCircle2 className="size-12 text-primary" />
             </div>
             <div>
-              <p className="text-xl font-black uppercase tracking-tight">
+              <p className="text-xl font-bold">
                 ¡Recomendación enviada!
               </p>
               <p className="text-sm text-muted-foreground">
@@ -112,7 +113,7 @@ export function RecommendModal({
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" aria-hidden="true" />
                   <Input
                     placeholder="Buscar amigo..."
-                    className="pl-10 h-10 bg-muted/30 border-primary/5 rounded-xl"
+                    className="pl-10"
                     value={searchQuery}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setSearchQuery(e.target.value)
@@ -126,7 +127,7 @@ export function RecommendModal({
                   aria-label="Lista de amigos"
                 >
                   {filteredFriends.length === 0 ? (
-                    <p className="text-center py-8 text-sm text-muted-foreground font-medium italic">
+                    <p className="text-center py-8 text-sm text-muted-foreground">
                       No se encontraron amigos.
                     </p>
                   ) : (
@@ -134,14 +135,14 @@ export function RecommendModal({
                       <button
                         key={friend._id || friend.id}
                         type="button"
-                        className="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-primary/5 cursor-pointer transition-colors group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50"
+                        className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-accent cursor-pointer transition-colors group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/50"
                         onClick={() => setSelectedFriend(friend)}
                         role="listitem"
                         aria-label={`Seleccionar a ${friend.name}`}
                       >
                         <div className="flex items-center gap-3">
                           <Avatar className="h-10 w-10 border border-primary/10">
-                            <AvatarImage src={friend.selectedAvatar} />
+                            <AvatarImage src={avatarUrl(friend.selectedAvatar)} alt="" />
                             <AvatarFallback className="font-bold text-primary">
                               {friend.name?.substring(0, 2).toUpperCase()}
                             </AvatarFallback>
@@ -159,19 +160,19 @@ export function RecommendModal({
                 </div>
               </div>
             ) : (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                <div className="flex items-center gap-4 p-4 bg-primary/5 rounded-2xl border border-primary/10">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 rounded-lg border p-3">
                   <Avatar className="h-12 w-12 border-2 border-primary/20" aria-hidden="true">
-                    <AvatarImage src={selectedFriend.selectedAvatar} />
-                    <AvatarFallback className="font-black text-primary">
+                    <AvatarImage src={avatarUrl(selectedFriend.selectedAvatar)} alt="" />
+                    <AvatarFallback className="font-semibold">
                       {selectedFriend.name?.substring(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1">
-                    <p className="text-xs font-black uppercase text-primary tracking-widest leading-none mb-1">
-                      Para:
+                    <p className="text-xs text-muted-foreground mb-1">
+                      Para
                     </p>
-                    <p className="font-black text-lg leading-none">
+                    <p className="font-semibold leading-none">
                       {selectedFriend.name}
                     </p>
                   </div>
@@ -179,7 +180,7 @@ export function RecommendModal({
                     variant="ghost"
                     size="sm"
                     onClick={() => setSelectedFriend(null)}
-                    className="text-xs font-bold hover:text-red-500"
+                    className="h-10"
                     aria-label="Cambiar amigo seleccionado"
                   >
                     Cambiar
@@ -187,13 +188,13 @@ export function RecommendModal({
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="recommendation-message" className="text-xs font-black uppercase text-muted-foreground px-1 cursor-pointer">
-                    Mensaje (Opcional)
+                  <label htmlFor="recommendation-message" className="text-sm font-semibold">
+                    Mensaje (opcional)
                   </label>
                   <Textarea
                     id="recommendation-message"
                     placeholder="¿Por qué la recomiendas?"
-                    className="rounded-2xl bg-muted/30 border-primary/5 resize-none h-24 focus-visible:ring-primary/20"
+                    className="resize-none h-24"
                     value={message}
                     onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                       setMessage(e.target.value)
@@ -210,16 +211,16 @@ export function RecommendModal({
             <Button
               variant="ghost"
               onClick={() => onOpenChange(false)}
-              className="rounded-xl font-bold order-2 sm:order-1"
+              className="order-2 sm:order-1"
             >
               Cancelar
             </Button>
             <Button
               disabled={!selectedFriend || sending}
               onClick={handleRecommend}
-              className="rounded-xl font-bold px-8 shadow-lg shadow-primary/20 bg-primary order-1 sm:order-2 flex-1 sm:flex-none"
+              className="order-1 sm:order-2"
             >
-              {sending ? "ENVIANDO..." : "ENVIAR TIPS"}
+              {sending ? "Enviando..." : "Enviar recomendación"}
             </Button>
           </DialogFooter>
         )}

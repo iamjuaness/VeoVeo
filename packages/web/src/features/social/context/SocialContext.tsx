@@ -7,6 +7,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { toast } from "sonner";
 import * as SocialService from "../services/social";
 import { generateKeyPair, encryptMessage, decryptMessage } from "../services/crypto";
 import type { FriendRequest, Recommendation } from "@veoveo/shared";
@@ -30,7 +31,8 @@ interface SocialContextType {
     name?: string;
     publicKey?: string;
   }) => Promise<void>;
-  sendMessage: (toId: string, content: string) => Promise<void>;
+  /** false: the message was not sent */
+  sendMessage: (toId: string, content: string) => Promise<boolean>;
   getMessages: (friendId: string) => Promise<void>;
   deleteChat: (friendId: string) => Promise<void>;
   recommend: (data: {
@@ -191,7 +193,7 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const sendMessage = async (toId: string, content: string) => {
-    if (!accessToken || !keys) return;
+    if (!accessToken || !keys) return false;
     try {
       // 1. Get recipient's public key
       const { publicKey: recipientPublicKey } = await SocialService.getPublicKey(
@@ -199,7 +201,9 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
       );
 
       if (!recipientPublicKey) {
-        throw new Error("Recipient does not have E2EE enabled");
+        // the key is created the first time the friend signs in with chat support
+        toast.error("Tu amigo aún no activó el chat. Pídele que inicie sesión.");
+        return false;
       }
 
       // 2. Encrypt message
@@ -217,8 +221,11 @@ export const SocialProvider: React.FC<{ children: ReactNode }> = ({
         encrypted.iv,
         encrypted.senderEncryptedKey
       );
+      return true;
     } catch (err) {
       console.error("Error sending E2EE message:", err);
+      toast.error("No pudimos enviar el mensaje");
+      return false;
     }
   };
 

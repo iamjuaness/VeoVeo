@@ -54,9 +54,9 @@ export function RatingStars({
               onClick={() => handleClick(index)}
             >
               <Star
-                className={`w-full h-auto max-w-7 transition-transform hover:scale-110 ${
+                className={`w-full h-auto max-w-7 ${
                   (hoverRating || rating) >= index
-                    ? "fill-yellow-400 text-yellow-400"
+                    ? "fill-highlight text-highlight"
                     : "text-muted-foreground"
                 }`}
               />
@@ -69,7 +69,7 @@ export function RatingStars({
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-0.5">
       {Array.from({ length: maxRating }, (_, i) => i + 1).map((index) => {
         const isFilled = (hoverRating || rating) >= index;
         return (
@@ -77,8 +77,8 @@ export function RatingStars({
             key={index}
             size={size}
             className={`${
-              isFilled ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"
-            } ${interactive ? "cursor-pointer transition-transform hover:scale-125" : ""}`}
+              isFilled ? "fill-highlight text-highlight" : "text-muted-foreground"
+            } ${interactive ? "cursor-pointer" : ""}`}
             onMouseEnter={() => handleMouseEnter(index)}
             onMouseLeave={handleMouseLeave}
             onClick={() => handleClick(index)}

@@ -40,42 +40,6 @@ export const searchUsers = async (req: Request, res: Response) => {
   }
 };
 
-export const getUserProfile = async (req: Request, res: Response) => {
-  try {
-    const { userId } = req.params;
-    if (!mongoose.isValidObjectId(userId)) {
-      return res.status(400).json({ message: "Invalid user id" });
-    }
-    const user = await UserModel.findById(userId)
-      .select(
-        "name selectedAvatar bio socialLinks friends recommendations"
-      )
-      .lean();
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    // Retornamos un objeto de perfil público
-    const profile = {
-      _id: user._id,
-      name: user.name,
-      selectedAvatar: user.selectedAvatar,
-      bio: user.bio,
-      socialLinks: user.socialLinks,
-      stats: {
-        friendsCount: (user.friends || []).length,
-        recommendationsCount: (user.recommendations || []).length,
-      },
-    };
-
-    res.json(profile);
-  } catch (error) {
-    console.error("Error in getUserProfile:", error);
-    res.status(500).json({ message: "Error fetching user profile" });
-  }
-};
-
 export const sendFriendRequest = async (req: Request, res: Response) => {
   try {
     const { toId } = req.body;
@@ -255,11 +219,11 @@ export const getSocialData = async (req: Request, res: Response) => {
     const user = await UserModel.findById(userId)
       .populate(
         "friends",
-        "name email selectedAvatar bio socialLinks publicKey"
+        "name selectedAvatar bio socialLinks publicKey"
       )
-      .populate("friendRequests.from", "name email selectedAvatar")
-      .populate("sentRequests.to", "name email selectedAvatar")
-      .populate("recommendations.from", "name email selectedAvatar");
+      .populate("friendRequests.from", "name selectedAvatar")
+      .populate("sentRequests.to", "name selectedAvatar")
+      .populate("recommendations.from", "name selectedAvatar");
 
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -267,6 +231,7 @@ export const getSocialData = async (req: Request, res: Response) => {
     const unreadMessagesCount = await MessageModel.countDocuments({
       to: userId,
       read: false,
+      deletedFor: { $ne: userId },
     });
 
     res.json({
@@ -388,6 +353,7 @@ export const getMessages = async (req: Request, res: Response) => {
         { from: userId, to: friendId },
         { from: friendId, to: userId },
       ],
+      deletedFor: { $ne: userId },
     })
       .sort({ createdAt: -1 })
       .limit(500);
@@ -485,12 +451,15 @@ export const deleteChat = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "Invalid user id" });
     }
 
-    await MessageModel.deleteMany({
+    // hide for the caller only; remove a message when both users hid it
+    const chat = {
       $or: [
         { from: userId, to: friendId },
         { from: friendId, to: userId },
       ],
-    });
+    };
+    await MessageModel.updateMany(chat, { $addToSet: { deletedFor: userId } });
+    await MessageModel.deleteMany({ ...chat, deletedFor: { $all: [userId, friendId] } });
 
     res.json({ message: "Chat deleted successfully" });
   } catch (error) {

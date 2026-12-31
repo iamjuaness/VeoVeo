@@ -17,7 +17,7 @@ export default defineConfig({
         name: "CineMate",
         short_name: "CineMate",
         description: "Tu red social de cine y series",
-        theme_color: "#7c3aed",
+        theme_color: "#a3183a",
         icons: [
           {
             src: "pelicula-de-video.png",

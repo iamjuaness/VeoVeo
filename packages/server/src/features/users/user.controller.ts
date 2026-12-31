@@ -1,5 +1,6 @@
 import UserModel from "../users/user.model.js";
 import { Request, Response } from "express";
+import bcrypt from "bcryptjs";
 
 /**
  * Obtiene el contador de veces que el usuario vio una película en particular.
@@ -111,7 +112,7 @@ export async function getUserProfile(req: Request, res: Response) {
     if (!id) return res.status(401).json({ message: "Unauthorized" });
 
     const user = await UserModel.findById(id)
-      .select("-password -refreshToken")
+      .select("-password -refreshToken -refreshTokens")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -129,7 +130,7 @@ export async function getUserProfile(req: Request, res: Response) {
 export async function updateUserProfile(req: Request, res: Response) {
   try {
     const { id } = req;
-    const { name, email, bio, selectedAvatar } = req.body;
+    const { name, email, bio, selectedAvatar, currentPassword } = req.body;
 
     if (!id) return res.status(401).json({ message: "Unauthorized" });
 
@@ -144,6 +145,17 @@ export async function updateUserProfile(req: Request, res: Response) {
       const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
         return res.status(400).json({ message: "Invalid email" });
+      }
+      const current = await UserModel.findById(id).select("email password").lean();
+      if (!current) return res.status(404).json({ message: "User not found" });
+      // a stolen session must not take over the account
+      if (normalized !== current.email) {
+        if (typeof currentPassword !== "string" || !currentPassword) {
+          return res.status(400).json({ message: "Current password is required" });
+        }
+        if (!(await bcrypt.compare(currentPassword, current.password))) {
+          return res.status(403).json({ message: "Wrong password" });
+        }
       }
       const taken = await UserModel.exists({ email: normalized, _id: { $ne: id } });
       if (taken) return res.status(409).json({ message: "Email already registered" });
@@ -162,7 +174,7 @@ export async function updateUserProfile(req: Request, res: Response) {
       { $set: update },
       { new: true }
     )
-      .select("-password -refreshToken")
+      .select("-password -refreshToken -refreshTokens")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -215,7 +227,7 @@ export async function updateUserSettings(req: Request, res: Response) {
       { $set: update },
       { new: true }
     )
-      .select("-password -refreshToken")
+      .select("-password -refreshToken -refreshTokens")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
 

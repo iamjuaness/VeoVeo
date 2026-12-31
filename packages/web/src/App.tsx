@@ -37,7 +37,10 @@ function App() {
         </ThemeProvider>
       </ErrorBoundary>
       <Toaster position="top-center" richColors closeButton />
-      <ReactQueryDevtools initialIsOpen={false} />
+      {/* dev only (the library renders nothing in production); hidden where BottomNav shows */}
+      <div className="hidden lg:block">
+        <ReactQueryDevtools initialIsOpen={false} />
+      </div>
     </QueryClientProvider>
   );
 }

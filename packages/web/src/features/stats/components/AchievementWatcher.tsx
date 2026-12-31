@@ -30,14 +30,14 @@ export function AchievementWatcher() {
       const t = game.tracks.find((x) => x.id === id);
       if (!t) return;
       const tier = Number(i);
-      toast.success(`${t.icon} Logro: ${t.title} · ${tierName(tier + 1)}`, {
+      toast.success(`Logro: ${t.title} · ${tierName(tier + 1)}`, {
         description: `${t.goal(t.thresholds[tier])} · +${tierXp(tier)} XP`,
         duration: 6000,
       });
     });
-    if (fresh.length > 3) toast.success(`🏆 …y ${fresh.length - 3} logros más desbloqueados`);
+    if (fresh.length > 3) toast.success(`…y ${fresh.length - 3} logros más desbloqueados`);
     if (game.level > prev.level) {
-      toast.success(`⬆️ ¡Subiste a nivel ${game.level}!`, {
+      toast.success(`¡Subiste a nivel ${game.level}!`, {
         description: `Ahora eres «${levelTitle(game.level)}»`,
         duration: 7000,
       });

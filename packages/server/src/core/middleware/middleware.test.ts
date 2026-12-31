@@ -57,7 +57,7 @@ describe('Middlewares tests', () => {
     });
 
     it('should return 401 if decoded payload has no user ID', () => {
-      const token = jwt.sign({ name: 'No ID' }, JWT_SECRET);
+      const token = jwt.sign({ name: 'No ID', typ: 'access' }, JWT_SECRET);
       const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
       const res = {
         status: vi.fn().mockReturnThis(),
@@ -72,7 +72,7 @@ describe('Middlewares tests', () => {
     });
 
     it('should call next and set req.id if token is valid', () => {
-      const token = jwt.sign({ id: 'user_999' }, JWT_SECRET);
+      const token = jwt.sign({ id: 'user_999', email: 'a@b.co' }, JWT_SECRET);
       const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
       const res = {
         status: vi.fn().mockReturnThis(),

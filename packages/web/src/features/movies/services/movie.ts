@@ -14,6 +14,7 @@ export async function addOrIncrementWatched(data: {
       method: "POST",
       body: JSON.stringify(data),
     });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const result = await res.json();
     return result;
   });
@@ -25,6 +26,7 @@ export async function resetWatched(data: { movieId: string }) {
       method: "POST",
       body: JSON.stringify(data),
     });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const result = await res.json();
     return result;
   });
@@ -36,6 +38,7 @@ export async function toggleWatchLaterApi(data: { movieId: string }) {
       method: "POST",
       body: JSON.stringify(data),
     });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     const result = await res.json();
     return result;
   });

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "../../../shared/components/ui/button";
 import { Bell, UserPlus, Film, Tv, MessageSquare } from "lucide-react";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { useSocial } from "../context/SocialContext";
 import {
   getSocialData,
   respondToRequest,
@@ -26,6 +27,7 @@ import { ScrollArea } from "../../../shared/components/ui/scroll-area";
 
 export function NotificationCenter() {
   const { accessToken, user } = useAuth();
+  const { refreshSocialData } = useSocial();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -92,6 +94,7 @@ export function NotificationCenter() {
     try {
       await respondToRequest(requestId, action);
       fetchNotifications();
+      refreshSocialData();
     } catch (error) {
       console.error("Error responding to request:", error);
     }
@@ -105,13 +108,13 @@ export function NotificationCenter() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative h-10 w-10 rounded-full hover:bg-primary/10 transition-colors"
+          className="relative h-10 w-10 rounded-lg"
           aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"}
         >
           <Bell className="h-5 w-5" aria-hidden="true" />
           {unreadCount > 0 && (
             <Badge 
-              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 bg-red-500 hover:bg-red-600 border-2 border-background animate-pulse"
+              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 rounded-full bg-primary text-primary-foreground text-xs border-2 border-background"
               aria-hidden="true"
             >
               {unreadCount}
@@ -120,16 +123,16 @@ export function NotificationCenter() {
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-80 max-w-[calc(100vw-1rem)] p-0 overflow-hidden bg-white dark:bg-[#161b22] border border-border shadow-2xl"
+        className="w-80 max-w-[calc(100vw-1rem)] p-0 overflow-hidden bg-popover border shadow-lg"
         align="end"
       >
-        <div className="p-4 border-b border-border/50 bg-muted/30">
+        <div className="p-4 border-b text-left">
           <h3 className="font-bold text-sm">Notificaciones</h3>
         </div>
 
-        <ScrollArea className="h-[400px]">
+        <ScrollArea className="h-[min(400px,60dvh)]">
           {notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center opacity-50">
+            <div className="flex flex-col items-center justify-center py-12 text-center">
               <div className="bg-muted/50 p-3 rounded-full mb-3">
                 <Bell className="w-6 h-6 text-muted-foreground/50" />
               </div>
@@ -158,12 +161,12 @@ export function NotificationCenter() {
                     <div className="flex gap-3">
                       <Avatar className="h-9 w-9 border border-border/50">
                         {isMessages ? (
-                          <AvatarFallback className="bg-blue-500 text-white">
+                          <AvatarFallback className="bg-muted">
                             <MessageSquare className="w-4 h-4" />
                           </AvatarFallback>
                         ) : (
                           <>
-                            <AvatarImage src={actorAvatar?.url} />
+                            <AvatarImage src={actorAvatar?.url} alt="" />
                             <AvatarFallback>
                               {actor?.name?.substring(0, 2).toUpperCase() || "U"}
                             </AvatarFallback>
@@ -171,12 +174,12 @@ export function NotificationCenter() {
                         )}
                       </Avatar>
 
-                      <div className="flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1 text-left">
                         <div className="flex items-center justify-between">
                           <p className="text-sm font-semibold leading-none">
                             {isMessages ? "Mensajes" : actor?.name}
                           </p>
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {formatDistanceToNow(new Date(notif.createdAt), {
                               addSuffix: true,
                               locale: es,
@@ -194,18 +197,28 @@ export function NotificationCenter() {
                               <div className="flex gap-2 mt-2">
                                 <Button
                                   size="sm"
-                                  className="h-9 sm:h-7 px-4 sm:px-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-[11px] font-bold"
+                                  className="h-10"
                                   onClick={() =>
                                     handleRespond(notif._id, "accepted")
                                   }
                                 >
-                                  ACEPTAR
+                                  Aceptar
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-10"
+                                  onClick={() =>
+                                    handleRespond(notif._id, "rejected")
+                                  }
+                                >
+                                  Rechazar
                                 </Button>
                               </div>
                             ) : (
                               <Badge
                                 variant="secondary"
-                                className="mt-1 text-[10px] capitalize"
+                                className="mt-1 text-xs capitalize"
                               >
                                 {notif.status === "accepted"
                                   ? "Aceptada"
@@ -225,10 +238,10 @@ export function NotificationCenter() {
                             <Button
                               variant="link"
                               size="sm"
-                              className="p-0 h-8 text-xs text-primary"
+                              className="p-0 h-10 text-xs"
                               onClick={() => {
                                 setOpen(false);
-                                navigate("/social");
+                                navigate("/social?tab=friends");
                               }}
                             >
                               Ver chat
@@ -248,7 +261,7 @@ export function NotificationCenter() {
                               </span>
                             </p>
                             {notif.message && (
-                              <p className="text-[11px] bg-muted/50 p-2 rounded-lg italic text-muted-foreground mt-1">
+                              <p className="text-xs bg-muted/50 p-2 rounded-lg text-muted-foreground mt-1">
                                 "{notif.message}"
                               </p>
                             )}
@@ -267,8 +280,11 @@ export function NotificationCenter() {
           <div className="p-2 bg-muted/30 border-t border-border/50">
             <Button
               variant="ghost"
-              className="w-full text-[11px] h-8 text-muted-foreground hover:text-primary"
-              onClick={() => (window.location.href = "/social")}
+              className="w-full h-10 text-muted-foreground"
+              onClick={() => {
+                setOpen(false);
+                navigate("/social");
+              }}
             >
               Ver todo en Social
             </Button>

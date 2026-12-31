@@ -8,13 +8,13 @@ import {
   searchUsers,
   removeFriend,
   updateProfile,
-  getUserProfile,
   sendMessage,
   getMessages,
   markNotificationsAsRead,
   getPublicKey,
   deleteChat,
 } from "./social.controller.js";
+import { getUserProfile, saveFavorites, getActivity } from "./profile.controller.js";
 import {
   createList,
   getMyLists,
@@ -36,6 +36,8 @@ router.post("/respond", authMiddleware, respondToFriendRequest);
 router.delete("/friends/:friendId", authMiddleware, removeFriend);
 router.put("/profile", authMiddleware, updateProfile);
 router.get("/profile/:userId", authMiddleware, getUserProfile);
+router.put("/favorites", authMiddleware, saveFavorites);
+router.get("/activity", authMiddleware, getActivity);
 router.post("/chat", authMiddleware, sendMessage);
 router.get("/chat/:friendId", authMiddleware, getMessages);
 router.delete("/chat/:friendId", authMiddleware, deleteChat);

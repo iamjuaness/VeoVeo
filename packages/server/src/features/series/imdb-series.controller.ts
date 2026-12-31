@@ -68,26 +68,24 @@ export async function fetchSeasonEpisodes(req: Request, res: Response) {
 }
 
 // New helper to avoid redundant calls (each page is cached by tiffaraGet)
+// It throws if a page is missing. A partial list must not look complete.
 export async function getAllEpisodesInternal(id: string): Promise<any[]> {
   const allEpisodes: any[] = [];
   let pageToken: string | undefined;
   let pages = 0;
 
-  try {
-    do {
-      const data: any = await tiffaraGet(
-        `/titles/${encodeURIComponent(id)}/episodes${
-          pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ""
-        }`,
-        TTL.episodes,
-      );
-      if (!data) break;
-      allEpisodes.push(...(data.episodes || []));
-      pageToken = data.nextPageToken;
-    } while (pageToken && ++pages < 100); // guard: a repeating token must not loop forever
-  } catch (err) {
-    console.error("Error in getAllEpisodesInternal:", err);
-  }
+  do {
+    const data: any = await tiffaraGet(
+      `/titles/${encodeURIComponent(id)}/episodes${
+        pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ""
+      }`,
+      TTL.episodes,
+    );
+    if (!data) throw new Error(`Episode fetch failed for ${id}`);
+    allEpisodes.push(...(data.episodes || []));
+    pageToken = data.nextPageToken;
+  } while (pageToken && ++pages < 100); // guard: a repeating token must not loop forever
+  if (pageToken) throw new Error(`Episode list too long for ${id}`);
   return allEpisodes;
 }
 
